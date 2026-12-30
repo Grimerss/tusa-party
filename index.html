@@ -1,0 +1,4592 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ТУСА-ПАТИ! — Мультиплеерная игра для вечеринок</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;700;800;900&display=swap" rel="stylesheet" />
+
+  <!-- Надёжные CDN для PeerJS и QRCode.js с резервным фолбэком -->
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"
+          onerror="var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';document.head.appendChild(s);"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"
+          onerror="var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js';document.head.appendChild(s);"></script>
+
+  <!-- ===================================================================== -->
+  <!-- БЛОК 1: СТИЛИ (CSS) — АРКАДНЫЙ ДИЗАЙН, АНИМАЦИИ, ТВ И МОБИЛЬНЫЙ UI     -->
+  <!-- ===================================================================== -->
+  <style>
+    :root {
+      --bg-deep: #0f1029;
+      --bg-mid: #1b1e4b;
+      --bg-card: rgba(31, 36, 86, 0.88);
+      --bg-card-bright: rgba(44, 51, 118, 0.94);
+      --border-glow: rgba(255, 255, 255, 0.16);
+      --accent-gold: #ffcc29;
+      --accent-pink: #ff3b7f;
+      --accent-cyan: #18e0ff;
+      --accent-green: #22e58a;
+      --accent-purple: #9d5cff;
+      --col-blue: #2575fc;
+      --col-red: #ff3e5e;
+      --col-green: #16c973;
+      --col-yellow: #ffb800;
+      --text-main: #ffffff;
+      --text-muted: #b5bdf0;
+      --shadow-arcade: 0 10px 30px rgba(0, 0, 0, 0.45);
+      --radius-lg: 24px;
+      --radius-md: 16px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    input, textarea {
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Rubik', -apple-system, BlinkMacSystemFont, sans-serif;
+      color: var(--text-main);
+      background: radial-gradient(circle at 20% 15%, #2b237a 0%, #161742 50%, #0b0c22 100%);
+      touch-action: manipulation;
+    }
+
+    /* Фоновые декоративные фигуры */
+    .bg-blobs {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 0;
+    }
+    .blob {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(75px);
+      opacity: 0.35;
+      animation: floatBlob 14s ease-in-out infinite alternate;
+    }
+    .blob-1 { width: 420px; height: 420px; background: #7b2ff7; top: -110px; left: -90px; }
+    .blob-2 { width: 380px; height: 380px; background: #ff2a7a; bottom: -120px; right: -80px; animation-delay: -5s; }
+    .blob-3 { width: 320px; height: 320px; background: #00d2ff; top: 40%; left: 60%; animation-delay: -9s; }
+
+    @keyframes floatBlob {
+      0% { transform: translate(0, 0) scale(1); }
+      100% { transform: translate(40px, -35px) scale(1.12); }
+    }
+
+    /* Холст для конфетти */
+    #confetti-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 100;
+    }
+
+    /* Контейнеры экранов */
+    .screen {
+      position: relative;
+      z-index: 2;
+      display: none;
+      width: 100%;
+      height: 100%;
+    }
+    .screen.active {
+      display: flex;
+    }
+
+    /* Верхняя кнопка звука на главном экране */
+    #sound-toggle {
+      position: fixed;
+      top: 18px;
+      right: 22px;
+      z-index: 50;
+      width: 52px;
+      height: 52px;
+      border-radius: 50%;
+      border: 2px solid var(--border-glow);
+      background: rgba(20, 24, 62, 0.8);
+      color: #fff;
+      font-size: 24px;
+      cursor: pointer;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      backdrop-filter: blur(8px);
+      transition: transform 0.15s, background 0.2s;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.35);
+    }
+    #sound-toggle:hover { transform: scale(1.08); background: rgba(45, 54, 125, 0.9); }
+    #sound-toggle:active { transform: scale(0.95); }
+
+    /* Статус подключения в углу */
+    #net-badge {
+      position: fixed;
+      top: 18px;
+      left: 22px;
+      z-index: 50;
+      padding: 8px 16px;
+      border-radius: 999px;
+      background: rgba(16, 20, 54, 0.78);
+      border: 1.5px solid var(--border-glow);
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-muted);
+      display: none;
+      align-items: center;
+      gap: 8px;
+      backdrop-filter: blur(8px);
+    }
+    .dot-online {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--accent-green);
+      box-shadow: 0 0 8px var(--accent-green);
+    }
+    .dot-wait {
+      background: var(--accent-gold);
+      box-shadow: 0 0 8px var(--accent-gold);
+    }
+
+    /* Кнопки общего стиля */
+    .btn-arcade {
+      border: none;
+      outline: none;
+      cursor: pointer;
+      font-family: inherit;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      border-radius: 18px;
+      padding: 18px 34px;
+      font-size: 20px;
+      color: #161233;
+      background: linear-gradient(180deg, #ffe047 0%, #ffaa00 100%);
+      box-shadow: 0 6px 0 #c27200, 0 12px 24px rgba(0,0,0,0.4);
+      transition: transform 0.1s, box-shadow 0.1s, filter 0.15s;
+      touch-action: manipulation;
+    }
+    .btn-arcade:hover { filter: brightness(1.06); }
+    .btn-arcade:active {
+      transform: translateY(4px);
+      box-shadow: 0 2px 0 #c27200, 0 6px 12px rgba(0,0,0,0.4);
+    }
+    .btn-arcade:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .btn-secondary {
+      background: linear-gradient(180deg, #3c469e 0%, #272f75 100%);
+      color: #fff;
+      box-shadow: 0 5px 0 #171c4d, 0 10px 20px rgba(0,0,0,0.35);
+    }
+    .btn-secondary:active {
+      box-shadow: 0 1px 0 #171c4d;
+    }
+
+    /* ===================================================================== */
+    /* СТАРТОВЫЙ ЭКРАН ВЫБОРА (СОЗДАТЬ КОМНАТУ / ВОЙТИ ПО КОДУ)              */
+    /* ===================================================================== */
+    #screen-welcome {
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      text-align: center;
+    }
+    .hero-card {
+      max-width: 720px;
+      width: 100%;
+      background: var(--bg-card);
+      border: 2px solid var(--border-glow);
+      border-radius: 32px;
+      padding: 44px 36px;
+      box-shadow: var(--shadow-arcade);
+      backdrop-filter: blur(14px);
+      animation: popIn 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.15);
+    }
+    .logo-pill {
+      display: inline-block;
+      background: linear-gradient(90deg, var(--accent-pink), var(--accent-purple));
+      padding: 6px 18px;
+      border-radius: 999px;
+      font-weight: 800;
+      font-size: 13px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 14px;
+    }
+    .game-logo {
+      font-size: clamp(40px, 7vw, 72px);
+      font-weight: 900;
+      line-height: 1.02;
+      background: linear-gradient(180deg, #ffffff 15%, #ffd54a 95%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 6px 0 rgba(0,0,0,0.35));
+      margin-bottom: 14px;
+    }
+    .hero-sub {
+      color: var(--text-muted);
+      font-size: clamp(16px, 2.2vw, 20px);
+      line-height: 1.45;
+      margin-bottom: 32px;
+    }
+    .welcome-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      justify-content: center;
+    }
+    .manual-join-box {
+      margin-top: 24px;
+      padding-top: 22px;
+      border-top: 1px solid rgba(255,255,255,0.12);
+      display: none;
+      gap: 10px;
+      justify-content: center;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .manual-join-box.open { display: flex; }
+    .code-input {
+      width: 170px;
+      padding: 14px 16px;
+      font-size: 24px;
+      font-weight: 900;
+      text-align: center;
+      letter-spacing: 0.18em;
+      border-radius: 14px;
+      border: 2px solid var(--accent-cyan);
+      background: rgba(11, 14, 42, 0.9);
+      color: #fff;
+      font-family: inherit;
+    }
+
+    /* ===================================================================== */
+    /* ЭКРАН ХОСТА (ТВ / НОУТБУК 16:9) — ЛОББИ                               */
+    /* ===================================================================== */
+    #screen-host-lobby {
+      flex-direction: column;
+      padding: 24px 36px 28px;
+      gap: 20px;
+    }
+    .lobby-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 56px 0 220px;
+    }
+    .lobby-title {
+      font-size: clamp(26px, 3.2vw, 42px);
+      font-weight: 900;
+      letter-spacing: 0.02em;
+    }
+    .lobby-settings-pills {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .setting-pill {
+      padding: 8px 16px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.1);
+      border: 1.5px solid rgba(255,255,255,0.18);
+      font-size: 14px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .setting-pill.highlight {
+      background: linear-gradient(90deg, rgba(255,59,127,0.3), rgba(255,204,41,0.3));
+      border-color: var(--accent-gold);
+      color: var(--accent-gold);
+    }
+
+    .lobby-body {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 350px 1fr;
+      gap: 26px;
+      min-height: 0;
+    }
+
+    .qr-panel {
+      background: var(--bg-card);
+      border: 2px solid var(--border-glow);
+      border-radius: var(--radius-lg);
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      box-shadow: var(--shadow-arcade);
+    }
+    .qr-step-label {
+      font-size: 14px;
+      font-weight: 800;
+      text-transform: uppercase;
+      color: var(--accent-cyan);
+      letter-spacing: 0.08em;
+      margin-bottom: 10px;
+    }
+    #qr-box {
+      background: #ffffff;
+      padding: 14px;
+      border-radius: 20px;
+      box-shadow: 0 8px 25px rgba(0,0,0,0.4);
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 212px;
+      min-height: 212px;
+    }
+    #qr-box img, #qr-box canvas {
+      display: block;
+      width: 184px !important;
+      height: 184px !important;
+    }
+    .room-code-label {
+      font-size: 13px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-bottom: 4px;
+    }
+    .room-code-big {
+      font-size: 48px;
+      font-weight: 900;
+      letter-spacing: 0.16em;
+      color: var(--accent-gold);
+      text-shadow: 0 4px 0 rgba(0,0,0,0.4);
+      background: rgba(11, 13, 38, 0.75);
+      padding: 6px 22px 6px 28px;
+      border-radius: 16px;
+      border: 2px solid rgba(255, 204, 41, 0.45);
+      margin-bottom: 10px;
+    }
+    .join-url-hint {
+      font-size: 12px;
+      color: var(--text-muted);
+      word-break: break-all;
+      opacity: 0.85;
+      max-width: 290px;
+    }
+
+    .players-panel {
+      background: var(--bg-card);
+      border: 2px solid var(--border-glow);
+      border-radius: var(--radius-lg);
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      box-shadow: var(--shadow-arcade);
+      min-height: 0;
+    }
+    .players-panel-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 18px;
+    }
+    .players-count-title {
+      font-size: 22px;
+      font-weight: 800;
+    }
+    .vip-hint-banner {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--accent-gold);
+      background: rgba(255, 204, 41, 0.13);
+      padding: 8px 16px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 204, 41, 0.35);
+    }
+
+    .players-grid {
+      flex: 1;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      grid-template-rows: repeat(2, 1fr);
+      gap: 16px;
+      min-height: 0;
+    }
+    .player-slot {
+      border-radius: 20px;
+      border: 2px dashed rgba(255,255,255,0.16);
+      background: rgba(15, 18, 50, 0.45);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      position: relative;
+      transition: all 0.25s ease;
+    }
+    .player-slot.filled {
+      border-style: solid;
+      border-color: rgba(255,255,255,0.28);
+      background: linear-gradient(180deg, rgba(55, 65, 145, 0.85) 0%, rgba(30, 35, 88, 0.92) 100%);
+      box-shadow: 0 8px 20px rgba(0,0,0,0.3);
+      animation: popIn 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+    }
+    .player-slot.offline {
+      opacity: 0.55;
+    }
+    .slot-empty-text {
+      color: rgba(255,255,255,0.28);
+      font-weight: 700;
+      font-size: 15px;
+    }
+    .vip-crown-badge {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      background: linear-gradient(135deg, #ffe259, #ffa751);
+      color: #1c1335;
+      font-size: 11px;
+      font-weight: 900;
+      padding: 3px 9px;
+      border-radius: 999px;
+      box-shadow: 0 3px 8px rgba(0,0,0,0.35);
+    }
+    .offline-tag {
+      position: absolute;
+      bottom: 8px;
+      font-size: 11px;
+      color: #ff859d;
+      font-weight: 700;
+    }
+    .avatar-circle {
+      width: 78px;
+      height: 78px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 3px solid rgba(255,255,255,0.85);
+      box-shadow: 0 6px 14px rgba(0,0,0,0.35);
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+    .avatar-circle svg {
+      width: 82%;
+      height: 82%;
+    }
+    .slot-player-name {
+      margin-top: 10px;
+      font-size: 18px;
+      font-weight: 800;
+      text-align: center;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .slot-char-name {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    /* ===================================================================== */
+    /* ЭКРАН ХОСТА — ИГРОВОЙ ПРОЦЕСС (ЗАСТАВКА, МИНИ-ИГРА, РЕЗУЛЬТАТ)        */
+    /* ===================================================================== */
+    #screen-host-game {
+      flex-direction: column;
+      padding: 20px 36px 24px;
+      gap: 14px;
+    }
+    .game-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 58px 0 220px;
+      min-height: 46px;
+    }
+    .round-pill-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .round-counter-badge {
+      background: rgba(255,255,255,0.13);
+      border: 1.5px solid rgba(255,255,255,0.25);
+      padding: 7px 16px;
+      border-radius: 999px;
+      font-weight: 900;
+      font-size: 16px;
+    }
+    .cat-badge {
+      padding: 7px 16px;
+      border-radius: 999px;
+      font-weight: 800;
+      font-size: 14px;
+      background: rgba(24, 224, 255, 0.18);
+      border: 1.5px solid var(--accent-cyan);
+      color: var(--accent-cyan);
+    }
+    .x2-rush-badge {
+      padding: 7px 16px;
+      border-radius: 999px;
+      font-weight: 900;
+      font-size: 15px;
+      background: linear-gradient(90deg, #ff2e7e, #ffb800);
+      color: #fff;
+      box-shadow: 0 0 18px rgba(255, 59, 127, 0.65);
+      animation: pulseScale 0.9s ease-in-out infinite alternate;
+    }
+    .timer-display {
+      font-size: 26px;
+      font-weight: 900;
+      color: var(--accent-gold);
+      min-width: 90px;
+      text-align: right;
+    }
+
+    /* Полоса таймера */
+    .timer-bar-wrap {
+      width: 100%;
+      height: 12px;
+      background: rgba(255,255,255,0.12);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .timer-bar-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #22e58a, #ffcc29, #ff3b7f);
+      border-radius: 999px;
+      transition: width 0.1s linear;
+    }
+
+    /* Главная сцена мини-игры */
+    #host-stage {
+      flex: 1;
+      background: var(--bg-card);
+      border: 2px solid var(--border-glow);
+      border-radius: 28px;
+      padding: 28px 34px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      overflow: hidden;
+      box-shadow: var(--shadow-arcade);
+      min-height: 0;
+    }
+
+    /* Полоска статусов ответов игроков внизу сцены */
+    #host-players-strip {
+      display: flex;
+      justify-content: center;
+      gap: 14px;
+      flex-wrap: wrap;
+      min-height: 54px;
+    }
+    .strip-player {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px 6px 6px;
+      border-radius: 999px;
+      background: rgba(20, 24, 66, 0.8);
+      border: 2px solid rgba(255,255,255,0.15);
+      transition: all 0.2s;
+    }
+    .strip-player.answered {
+      border-color: var(--accent-green);
+      background: rgba(22, 201, 115, 0.22);
+      transform: translateY(-3px);
+    }
+    .strip-player.failed {
+      border-color: var(--col-red);
+      background: rgba(255, 62, 94, 0.22);
+    }
+    .strip-player .avatar-circle {
+      width: 36px;
+      height: 36px;
+      border-width: 2px;
+    }
+    .strip-name {
+      font-size: 14px;
+      font-weight: 800;
+    }
+
+    /* Заставка перед раундом (2 сек) */
+    .splash-box {
+      text-align: center;
+      max-width: 820px;
+      animation: popIn 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+    }
+    .splash-cat {
+      font-size: 18px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--accent-cyan);
+      margin-bottom: 10px;
+    }
+    .splash-title {
+      font-size: clamp(38px, 5.5vw, 68px);
+      font-weight: 900;
+      margin-bottom: 16px;
+      color: var(--accent-gold);
+      text-shadow: 0 6px 0 rgba(0,0,0,0.35);
+    }
+    .splash-rule {
+      font-size: clamp(20px, 2.8vw, 30px);
+      font-weight: 700;
+      color: #fff;
+      line-height: 1.35;
+      background: rgba(255,255,255,0.09);
+      padding: 18px 28px;
+      border-radius: 20px;
+      border: 1.5px solid rgba(255,255,255,0.18);
+    }
+
+    /* Элементы мини-игр на ТВ */
+    .tv-question {
+      font-size: clamp(24px, 3.2vw, 40px);
+      font-weight: 900;
+      text-align: center;
+      line-height: 1.28;
+      margin-bottom: 26px;
+      max-width: 1000px;
+    }
+    .tv-options-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 18px;
+      width: 100%;
+      max-width: 980px;
+    }
+    .tv-option-card {
+      padding: 20px 24px;
+      border-radius: 20px;
+      font-size: clamp(18px, 2.2vw, 26px);
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      box-shadow: 0 6px 16px rgba(0,0,0,0.3);
+      border: 3px solid rgba(255,255,255,0.22);
+      transition: transform 0.25s, opacity 0.25s, box-shadow 0.25s;
+    }
+    .tv-option-letter {
+      width: 46px;
+      height: 46px;
+      border-radius: 12px;
+      background: rgba(0,0,0,0.28);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 24px;
+      font-weight: 900;
+      flex-shrink: 0;
+    }
+    .opt-0 { background: linear-gradient(135deg, #2575fc, #1a53c7); }
+    .opt-1 { background: linear-gradient(135deg, #ff3e5e, #c91f3f); }
+    .opt-2 { background: linear-gradient(135deg, #16c973, #0d9653); }
+    .opt-3 { background: linear-gradient(135deg, #ffb800, #d98a00); color: #1a1433; }
+    .opt-3 .tv-option-letter { color: #fff; }
+
+    .tv-option-card.correct-reveal {
+      transform: scale(1.04);
+      border-color: #ffffff;
+      box-shadow: 0 0 32px rgba(34, 229, 138, 0.9);
+    }
+    .tv-option-card.dimmed-reveal {
+      opacity: 0.28;
+      transform: scale(0.97);
+    }
+
+    /* Набери первым */
+    .type-code-box {
+      font-size: clamp(42px, 7vw, 84px);
+      font-weight: 900;
+      letter-spacing: 0.12em;
+      padding: 22px 46px;
+      border-radius: 26px;
+      background: rgba(11, 14, 42, 0.9);
+      border: 4px solid var(--accent-cyan);
+      color: var(--accent-gold);
+      box-shadow: 0 0 35px rgba(24, 224, 255, 0.35);
+      margin: 14px 0;
+    }
+
+    /* Тап-батл на ТВ */
+    .tap-bars-stage {
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      gap: 22px;
+      width: 100%;
+      height: 100%;
+      max-height: 370px;
+      padding-top: 30px;
+    }
+    .tap-col {
+      flex: 1;
+      max-width: 105px;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+    }
+    .tap-score-num {
+      font-size: 24px;
+      font-weight: 900;
+      margin-bottom: 6px;
+      color: var(--accent-gold);
+    }
+    .tap-bar-track {
+      width: 100%;
+      flex: 1;
+      background: rgba(11, 14, 42, 0.7);
+      border-radius: 16px;
+      border: 2px solid rgba(255,255,255,0.16);
+      display: flex;
+      align-items: flex-end;
+      padding: 4px;
+      overflow: hidden;
+    }
+    .tap-bar-fill {
+      width: 100%;
+      min-height: 8%;
+      border-radius: 12px;
+      background: linear-gradient(180deg, #18e0ff 0%, #7b2ff7 100%);
+      transition: height 0.08s ease-out;
+    }
+    .tap-col-name {
+      margin-top: 8px;
+      font-size: 14px;
+      font-weight: 800;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* Что изменилось? (сетка 4x2) */
+    .scene-grid-4x2 {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 18px;
+      width: 100%;
+      max-width: 820px;
+    }
+    .scene-item-card {
+      aspect-ratio: 1.25 / 1;
+      border-radius: 22px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-size: clamp(44px, 5.5vw, 68px);
+      border: 3px solid rgba(255,255,255,0.32);
+      box-shadow: 0 8px 20px rgba(0,0,0,0.3);
+      transition: transform 0.2s;
+    }
+    .scene-item-card.empty-vanished {
+      background: rgba(255,255,255,0.05) !important;
+      border: 3px dashed rgba(255,255,255,0.25);
+    }
+    .scene-item-label {
+      font-size: 15px;
+      font-weight: 800;
+      margin-top: 6px;
+      color: #fff;
+      text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+    }
+    .flash-curtain {
+      position: absolute;
+      inset: 0;
+      background: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #161233;
+      font-size: 56px;
+      font-weight: 900;
+      z-index: 15;
+    }
+
+    /* Найди лишнего (сетка 6x6 из 4 цветных секторов 3x3) */
+    .sectors-board {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      max-width: 520px;
+      width: 100%;
+    }
+    .sector-quad {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      padding: 12px;
+      border-radius: 20px;
+      border: 3px solid rgba(255,255,255,0.4);
+    }
+    .sector-0 { background: rgba(37, 117, 252, 0.36); border-color: #4d94ff; }
+    .sector-1 { background: rgba(255, 62, 94, 0.36); border-color: #ff6b84; }
+    .sector-2 { background: rgba(22, 201, 115, 0.36); border-color: #3be893; }
+    .sector-3 { background: rgba(255, 184, 0, 0.36); border-color: #ffd04d; }
+    .odd-cell {
+      aspect-ratio: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: clamp(24px, 3.1vw, 38px);
+      background: rgba(10, 13, 40, 0.45);
+      border-radius: 10px;
+    }
+    .odd-cell.found-ring {
+      background: #fff;
+      box-shadow: 0 0 24px #ffcc29;
+      transform: scale(1.18);
+      z-index: 3;
+    }
+
+    /* Запомни порядок (4 лампы) */
+    .simon-pads-tv {
+      display: grid;
+      grid-template-columns: repeat(2, 170px);
+      grid-template-rows: repeat(2, 140px);
+      gap: 20px;
+    }
+    .simon-pad {
+      border-radius: 24px;
+      opacity: 0.32;
+      border: 4px solid rgba(255,255,255,0.28);
+      transition: transform 0.12s, opacity 0.12s, box-shadow 0.12s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 22px;
+      font-weight: 900;
+    }
+    .simon-pad.lit {
+      opacity: 1;
+      transform: scale(1.08);
+      border-color: #fff;
+      box-shadow: 0 0 42px currentColor;
+    }
+
+    /* Светофор */
+    .traffic-stage {
+      width: 100%;
+      height: 100%;
+      border-radius: 22px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.06s;
+    }
+    .traffic-red {
+      background: radial-gradient(circle, #ff2a54 0%, #990d29 100%);
+      box-shadow: inset 0 0 60px rgba(0,0,0,0.45);
+    }
+    .traffic-green {
+      background: radial-gradient(circle, #24ff92 0%, #099c52 100%);
+      color: #092919;
+    }
+
+    /* Стоп-кадр */
+    .stopwatch-face {
+      font-size: clamp(58px, 9vw, 112px);
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      background: rgba(9, 11, 34, 0.9);
+      padding: 18px 48px;
+      border-radius: 28px;
+      border: 4px solid var(--accent-gold);
+      color: #fff;
+      letter-spacing: 0.06em;
+      margin: 14px 0;
+    }
+    .stopwatch-face.blind {
+      color: var(--accent-pink);
+      border-color: var(--accent-pink);
+      animation: pulseScale 0.55s ease-in-out infinite alternate;
+    }
+
+    /* Ловушка (цветные фигуры) */
+    .trap-rule-banner {
+      font-size: clamp(22px, 3vw, 36px);
+      font-weight: 900;
+      padding: 14px 30px;
+      border-radius: 18px;
+      background: rgba(10, 12, 36, 0.85);
+      border: 2.5px solid var(--accent-gold);
+      color: var(--accent-gold);
+      margin-bottom: 22px;
+      text-align: center;
+    }
+    .trap-shape-box {
+      width: 210px;
+      height: 210px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      animation: popIn 0.2s cubic-bezier(0.2, 0.9, 0.3, 1.25);
+    }
+    .trap-shape-box svg {
+      width: 190px;
+      height: 190px;
+      filter: drop-shadow(0 12px 24px rgba(0,0,0,0.45));
+    }
+
+    /* Оверлей итогов раунда (2.5 сек перед шкалой) */
+    .reveal-card {
+      text-align: center;
+      max-width: 860px;
+      width: 100%;
+      animation: popIn 0.3s ease-out;
+    }
+    .reveal-answer-box {
+      background: rgba(22, 201, 115, 0.18);
+      border: 2px solid var(--accent-green);
+      border-radius: 22px;
+      padding: 18px 28px;
+      margin-bottom: 22px;
+    }
+    .reveal-label {
+      font-size: 14px;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--accent-green);
+      font-weight: 800;
+      margin-bottom: 6px;
+    }
+    .reveal-main-text {
+      font-size: clamp(24px, 3.2vw, 38px);
+      font-weight: 900;
+    }
+    .reveal-sub-text {
+      font-size: 16px;
+      color: var(--text-muted);
+      margin-top: 6px;
+    }
+    .top3-row {
+      display: flex;
+      justify-content: center;
+      gap: 18px;
+      flex-wrap: wrap;
+    }
+    .top3-chip {
+      background: rgba(255,255,255,0.09);
+      border: 2px solid rgba(255,255,255,0.2);
+      border-radius: 20px;
+      padding: 14px 20px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 210px;
+    }
+    .top3-medal { font-size: 30px; }
+
+    /* ===================================================================== */
+    /* ШКАЛА ПРОГРЕССА (ГОРИЗОНТАЛЬНАЯ ГОНОЧНАЯ ТРАССА)                      */
+    /* ===================================================================== */
+    #screen-host-race {
+      flex-direction: column;
+      padding: 20px 36px 24px;
+      gap: 14px;
+    }
+    .race-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 56px 0 220px;
+    }
+    .race-title {
+      font-size: clamp(24px, 3vw, 36px);
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .race-next-timer {
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--accent-cyan);
+      background: rgba(24, 224, 255, 0.14);
+      padding: 8px 18px;
+      border-radius: 999px;
+      border: 1.5px solid rgba(24, 224, 255, 0.4);
+    }
+
+    .race-board {
+      flex: 1;
+      background: var(--bg-card);
+      border: 2px solid var(--border-glow);
+      border-radius: 28px;
+      padding: 20px 32px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-evenly;
+      gap: 8px;
+      position: relative;
+      overflow: hidden;
+      box-shadow: var(--shadow-arcade);
+      animation: slideInRight 0.45s cubic-bezier(0.2, 0.85, 0.3, 1);
+    }
+
+    @keyframes slideInRight {
+      0% { transform: translateX(70px); opacity: 0; }
+      100% { transform: translateX(0); opacity: 1; }
+    }
+
+    .race-lane {
+      display: grid;
+      grid-template-columns: 170px 1fr 185px;
+      align-items: center;
+      gap: 16px;
+      min-height: 46px;
+    }
+    .lane-player-info {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      overflow: hidden;
+    }
+    .lane-name {
+      font-size: 16px;
+      font-weight: 800;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .lane-score-num {
+      font-size: 13px;
+      color: var(--accent-gold);
+      font-weight: 800;
+    }
+
+    .lane-track {
+      position: relative;
+      height: 36px;
+      background: rgba(10, 12, 36, 0.78);
+      border-radius: 999px;
+      border: 2px solid rgba(255,255,255,0.16);
+      display: flex;
+      align-items: center;
+    }
+    .lane-ticks {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      justify-content: space-between;
+      padding: 0 18px;
+      pointer-events: none;
+    }
+    .lane-tick {
+      width: 2px;
+      height: 100%;
+      background: rgba(255,255,255,0.08);
+    }
+    .lane-finish-flag {
+      position: absolute;
+      right: -6px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 24px;
+      filter: drop-shadow(0 2px 4px rgba(0,0,0,0.6));
+    }
+    .lane-fill-bar {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #2575fc, #18e0ff, #22e58a);
+      transition: width 0.95s cubic-bezier(0.25, 1, 0.35, 1);
+    }
+    .lane-runner {
+      position: absolute;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      transition: left 0.95s cubic-bezier(0.25, 1, 0.35, 1);
+      z-index: 4;
+      display: flex;
+      align-items: center;
+    }
+    .lane-runner .avatar-circle {
+      width: 48px;
+      height: 48px;
+      border-width: 2.5px;
+    }
+    .lane-runner.jumping .avatar-circle {
+      animation: runnerHop 0.75s ease-in-out;
+    }
+    @keyframes runnerHop {
+      0% { transform: translateY(0) scale(1); }
+      35% { transform: translateY(-18px) scale(1.22); }
+      70% { transform: translateY(-6px) scale(1.1); }
+      100% { transform: translateY(0) scale(1); }
+    }
+
+    .lane-delta-badge {
+      position: absolute;
+      top: -16px;
+      right: -22px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 900;
+      white-space: nowrap;
+      box-shadow: 0 3px 8px rgba(0,0,0,0.45);
+    }
+    .delta-pos {
+      background: linear-gradient(135deg, #22e58a, #10b968);
+      color: #082617;
+    }
+    .delta-top {
+      background: linear-gradient(135deg, #ffe047, #ff9900);
+      color: #1f1400;
+    }
+    .delta-zero {
+      background: rgba(255,255,255,0.18);
+      color: #cbd2ff;
+    }
+
+    .lane-compliment {
+      justify-self: start;
+      font-size: 13px;
+      font-weight: 800;
+      padding: 6px 12px;
+      border-radius: 12px;
+      background: rgba(255, 204, 41, 0.14);
+      border: 1px solid rgba(255, 204, 41, 0.35);
+      color: var(--accent-gold);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 185px;
+    }
+    .lane-compliment.muted {
+      background: rgba(255,255,255,0.06);
+      border-color: rgba(255,255,255,0.12);
+      color: var(--text-muted);
+    }
+
+    /* ===================================================================== */
+    /* ФИНАЛЬНЫЙ ЭКРАН ПОБЕДИТЕЛЯ (ПОДИУМ ТОП-3)                             */
+    /* ===================================================================== */
+    #screen-host-finale {
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 36px;
+      gap: 20px;
+    }
+    .finale-title {
+      font-size: clamp(32px, 4.8vw, 58px);
+      font-weight: 900;
+      color: var(--accent-gold);
+      text-shadow: 0 6px 0 rgba(0,0,0,0.4);
+      text-align: center;
+    }
+    .podium-wrap {
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      gap: 22px;
+      min-height: 310px;
+      width: 100%;
+      max-width: 780px;
+    }
+    .podium-col {
+      flex: 1;
+      max-width: 220px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      animation: popIn 0.55s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+    }
+    .podium-col .avatar-circle {
+      width: 88px;
+      height: 88px;
+      margin-bottom: 10px;
+    }
+    .podium-col.place-1 .avatar-circle {
+      width: 112px;
+      height: 112px;
+      border-color: var(--accent-gold);
+      box-shadow: 0 0 35px rgba(255, 204, 41, 0.8);
+    }
+    .podium-player-name {
+      font-size: 22px;
+      font-weight: 900;
+      margin-bottom: 4px;
+      text-align: center;
+    }
+    .podium-steps {
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--accent-cyan);
+      margin-bottom: 12px;
+    }
+    .podium-pedestal {
+      width: 100%;
+      border-radius: 22px 22px 10px 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-size: 42px;
+      font-weight: 900;
+      box-shadow: var(--shadow-arcade);
+      border: 2px solid rgba(255,255,255,0.3);
+    }
+    .place-1 .podium-pedestal {
+      height: 165px;
+      background: linear-gradient(180deg, #ffe047 0%, #d48800 100%);
+      color: #211500;
+    }
+    .place-2 .podium-pedestal {
+      height: 120px;
+      background: linear-gradient(180deg, #e0e7ff 0%, #8e9ac4 100%);
+      color: #182042;
+    }
+    .place-3 .podium-pedestal {
+      height: 92px;
+      background: linear-gradient(180deg, #ffb07c 0%, #b55d28 100%);
+      color: #291103;
+    }
+    .others-finale-list {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .other-finale-pill {
+      padding: 8px 16px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.1);
+      font-weight: 700;
+      font-size: 15px;
+    }
+
+    /* ===================================================================== */
+    /* МОБИЛЬНЫЙ ИНТЕРФЕЙС КОНТРОЛЛЕРА (ТЕЛЕФОН ИГРОКА)                      */
+    /* ===================================================================== */
+    #screen-mobile {
+      flex-direction: column;
+      height: 100dvh;
+      width: 100%;
+      max-width: 540px;
+      margin: 0 auto;
+      padding: 12px 14px 16px;
+      gap: 10px;
+    }
+    .mob-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(22, 26, 70, 0.9);
+      border: 1.5px solid var(--border-glow);
+      border-radius: 16px;
+      padding: 8px 14px;
+      flex-shrink: 0;
+    }
+    .mob-me {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .mob-me .avatar-circle {
+      width: 38px;
+      height: 38px;
+      border-width: 2px;
+    }
+    .mob-me-name {
+      font-weight: 800;
+      font-size: 16px;
+    }
+    .mob-vip-tag {
+      background: var(--accent-gold);
+      color: #191233;
+      font-size: 11px;
+      font-weight: 900;
+      padding: 2px 7px;
+      border-radius: 999px;
+      margin-left: 4px;
+    }
+    .mob-score-pill {
+      background: rgba(255,255,255,0.12);
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-weight: 800;
+      font-size: 14px;
+      color: var(--accent-gold);
+    }
+
+    .mob-body {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      overflow-y: auto;
+      border-radius: 22px;
+      background: var(--bg-card);
+      border: 2px solid var(--border-glow);
+      padding: 16px;
+    }
+
+    /* Вход игрока на телефоне */
+    .mob-join-title {
+      font-size: 22px;
+      font-weight: 900;
+      text-align: center;
+      margin-bottom: 12px;
+    }
+    .mob-name-input {
+      width: 100%;
+      padding: 14px 16px;
+      border-radius: 14px;
+      border: 2px solid rgba(255,255,255,0.28);
+      background: rgba(10, 12, 36, 0.9);
+      color: #fff;
+      font-size: 18px;
+      font-weight: 800;
+      font-family: inherit;
+      margin-bottom: 14px;
+      outline: none;
+    }
+    .mob-name-input:focus { border-color: var(--accent-cyan); }
+
+    .avatar-picker-label {
+      font-size: 13px;
+      font-weight: 800;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+    }
+    .avatar-picker-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 16px;
+      overflow-y: auto;
+      padding: 2px;
+    }
+    .avatar-pick-btn {
+      background: rgba(16, 20, 56, 0.8);
+      border: 2.5px solid rgba(255,255,255,0.15);
+      border-radius: 16px;
+      padding: 10px 6px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      color: #fff;
+      cursor: pointer;
+      font-family: inherit;
+      position: relative;
+      transition: transform 0.12s, border-color 0.15s;
+    }
+    .avatar-pick-btn .avatar-circle {
+      width: 54px;
+      height: 54px;
+    }
+    .avatar-pick-btn span {
+      font-size: 12px;
+      font-weight: 800;
+      text-align: center;
+    }
+    .avatar-pick-btn.selected {
+      border-color: var(--accent-gold);
+      background: rgba(255, 204, 41, 0.18);
+      transform: scale(1.03);
+    }
+    .avatar-pick-btn.taken {
+      opacity: 0.32;
+      pointer-events: none;
+      filter: grayscale(0.7);
+    }
+    .taken-lock {
+      position: absolute;
+      top: 5px;
+      right: 6px;
+      font-size: 13px;
+    }
+
+    /* Панель настроек VIP-ведущего */
+    .vip-box {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .vip-section-title {
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--accent-gold);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+    .rounds-selector {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .round-opt-btn {
+      padding: 12px;
+      border-radius: 12px;
+      border: 2px solid rgba(255,255,255,0.2);
+      background: rgba(12, 15, 44, 0.8);
+      color: #fff;
+      font-family: inherit;
+      font-size: 17px;
+      font-weight: 900;
+      cursor: pointer;
+    }
+    .round-opt-btn.active {
+      border-color: var(--accent-gold);
+      background: rgba(255, 204, 41, 0.22);
+      color: var(--accent-gold);
+    }
+    .cat-toggles-list {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .cat-toggle-btn {
+      padding: 10px;
+      border-radius: 12px;
+      border: 2px solid rgba(255,255,255,0.16);
+      background: rgba(12, 15, 44, 0.7);
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 800;
+      text-align: left;
+      cursor: pointer;
+    }
+    .cat-toggle-btn.active {
+      border-color: var(--accent-green);
+      background: rgba(34, 229, 138, 0.16);
+      color: #fff;
+    }
+    .vip-check-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 11px 14px;
+      border-radius: 12px;
+      background: rgba(12, 15, 44, 0.75);
+      border: 1.5px solid rgba(255,255,255,0.15);
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .vip-check-row input {
+      width: 22px;
+      height: 22px;
+      accent-color: var(--accent-gold);
+    }
+
+    /* Кнопки управления в мини-играх на телефоне */
+    .mob-pad-full {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      justify-content: center;
+      min-height: 0;
+    }
+    .mob-grid-2x2 {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      grid-template-rows: 1fr 1fr;
+      gap: 12px;
+    }
+    .mob-big-choice {
+      border: 3px solid rgba(255,255,255,0.35);
+      border-radius: 22px;
+      color: #fff;
+      font-family: inherit;
+      font-weight: 900;
+      font-size: 22px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 6px;
+      cursor: pointer;
+      box-shadow: 0 6px 0 rgba(0,0,0,0.35);
+      touch-action: manipulation;
+    }
+    .mob-big-choice:active {
+      transform: translateY(4px);
+      box-shadow: 0 2px 0 rgba(0,0,0,0.35);
+    }
+
+    /* Гигантская кнопка для Тап-батла / Светофора / Стоп-кадра / Ловушки */
+    .mob-giant-btn {
+      flex: 1;
+      width: 100%;
+      min-height: 250px;
+      border-radius: 28px;
+      border: 4px solid rgba(255,255,255,0.45);
+      font-family: inherit;
+      font-size: 36px;
+      font-weight: 900;
+      color: #fff;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      box-shadow: 0 10px 0 rgba(0,0,0,0.38), 0 16px 32px rgba(0,0,0,0.45);
+      touch-action: manipulation;
+      transition: transform 0.05s;
+    }
+    .mob-giant-btn:active {
+      transform: scale(0.96) translateY(5px);
+    }
+
+    /* Сетка 3x4 для "Найди символ" */
+    .mob-grid-3x4 {
+      flex: 1;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: repeat(4, 1fr);
+      gap: 10px;
+    }
+    .mob-sym-btn {
+      border-radius: 16px;
+      border: 2px solid rgba(255,255,255,0.28);
+      background: linear-gradient(180deg, #323c8f, #1e2563);
+      font-size: 34px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 4px 0 #121640;
+      touch-action: manipulation;
+    }
+    .mob-sym-btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 #121640;
+    }
+
+    .mob-status-msg {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 12px;
+      padding: 20px;
+    }
+    .mob-status-icon { font-size: 58px; }
+    .mob-status-title { font-size: 24px; font-weight: 900; }
+    .mob-status-sub { font-size: 15px; color: var(--text-muted); line-height: 1.4; }
+
+    /* Общие анимации */
+    @keyframes popIn {
+      0% { transform: scale(0.84); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    @keyframes pulseScale {
+      0% { transform: scale(1); }
+      100% { transform: scale(1.06); }
+    }
+    .shake {
+      animation: shakeAnim 0.35s ease;
+    }
+    @keyframes shakeAnim {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-10px); }
+      50% { transform: translateX(10px); }
+      75% { transform: translateX(-6px); }
+    }
+
+    @media (max-width: 920px) {
+      .lobby-body {
+        grid-template-columns: 1fr;
+        overflow-y: auto;
+      }
+      .players-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .lobby-header, .game-topbar, .race-header {
+        padding: 0 48px 0 0;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="bg-blobs">
+    <div class="blob blob-1"></div>
+    <div class="blob blob-2"></div>
+    <div class="blob blob-3"></div>
+  </div>
+  <canvas id="confetti-canvas"></canvas>
+
+  <!-- Индикатор сети и кнопка звука (для ТВ/ноутбука) -->
+  <div id="net-badge"><span class="dot-online" id="net-dot"></span><span id="net-text">Подключение...</span></div>
+  <button id="sound-toggle" title="Вкл/Выкл звук">🔊</button>
+
+  <!-- ===================================================================== -->
+  <!-- БЛОК 2: HTML-ЭКРАНЫ (ВЫБОР, ЛОББИ, ИГРЫ, ШКАЛА, ФИНАЛ, КОНТРОЛЛЕР)     -->
+  <!-- ===================================================================== -->
+
+  <!-- 2.1. Стартовый экран -->
+  <section id="screen-welcome" class="screen active">
+    <div class="hero-card">
+      <div class="logo-pill">Аркадная вечеринка • До 8 игроков</div>
+      <h1 class="game-logo">ТУСА-ПАТИ!</h1>
+      <p class="hero-sub">
+        Открой игру на ноутбуке или ТВ, отсканируй QR-код с телефонов друзей и сразитесь в 12 бешеных мини-играх на реакцию, память, скорость и смекалку!
+      </p>
+      <div class="welcome-actions">
+        <button class="btn-arcade" id="btn-create-room">📺 СОЗДАТЬ КОМНАТУ</button>
+        <button class="btn-arcade btn-secondary" id="btn-show-join">📱 ВОЙТИ ПО КОДУ</button>
+      </div>
+      <div class="manual-join-box" id="manual-join-box">
+        <input type="text" id="manual-code-input" class="code-input" maxlength="4" inputmode="numeric" placeholder="4821" />
+        <button class="btn-arcade" id="btn-join-by-code">ПОДКЛЮЧИТЬСЯ</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2.2. Экран лобби на хосте (ноутбук / ТВ) -->
+  <section id="screen-host-lobby" class="screen">
+    <div class="lobby-header">
+      <div class="lobby-title">🎉 ТУСА-ПАТИ • ЛОББИ</div>
+      <div class="lobby-settings-pills" id="host-settings-pills"></div>
+    </div>
+    <div class="lobby-body">
+      <div class="qr-panel">
+        <div class="qr-step-label">Сканируй камерой телефона</div>
+        <div id="qr-box"></div>
+        <div class="room-code-label">Код комнаты</div>
+        <div class="room-code-big" id="host-room-code">----</div>
+        <div class="join-url-hint" id="host-join-url"></div>
+        <button type="button" id="btn-edit-host-url" style="display:none;margin-top:8px;background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.25);color:#18e0ff;padding:5px 10px;border-radius:8px;font-size:11px;font-weight:700;cursor:pointer;font-family:inherit;">⚙️ Указать Wi-Fi IP для телефонов</button>
+      </div>
+      <div class="players-panel">
+        <div class="players-panel-top">
+          <div class="players-count-title" id="host-players-count">Игроки: 0 / 8</div>
+          <div class="vip-hint-banner" id="host-vip-banner">Ждём первого игрока — он станет VIP-ведущим!</div>
+        </div>
+        <div class="players-grid" id="host-players-grid"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2.3. Игровой экран на хосте -->
+  <section id="screen-host-game" class="screen">
+    <div class="game-topbar">
+      <div class="round-pill-group">
+        <div class="round-counter-badge" id="tv-round-num">РАУНД 1 / 10</div>
+        <div class="cat-badge" id="tv-cat-name">Категория</div>
+        <div class="x2-rush-badge" id="tv-x2-badge" style="display:none;">🔥 ФИНАЛЬНЫЙ РЫВОК x2!</div>
+      </div>
+      <div class="timer-display" id="tv-timer-text">15.0с</div>
+    </div>
+    <div class="timer-bar-wrap">
+      <div class="timer-bar-fill" id="tv-timer-bar"></div>
+    </div>
+    <div id="host-stage"></div>
+    <div id="host-players-strip"></div>
+  </section>
+
+  <!-- 2.4. Экран горизонтальной гоночной шкалы прогресса -->
+  <section id="screen-host-race" class="screen">
+    <div class="race-header">
+      <div class="race-title">
+        <span>🏁 ГОНОЧНАЯ ШКАЛА ПРОГРЕССА</span>
+        <span class="x2-rush-badge" id="race-x2-badge" style="display:none;">ШАГИ x2!</span>
+      </div>
+      <div class="race-next-timer" id="race-next-hint">Следующий раунд через 8с...</div>
+    </div>
+    <div class="race-board" id="race-lanes-container"></div>
+  </section>
+
+  <!-- 2.5. Финальный экран победителя -->
+  <section id="screen-host-finale" class="screen">
+    <div class="finale-title" id="finale-headline">🏆 ЧЕМПИОН ВЕЧЕРИНКИ!</div>
+    <div class="podium-wrap" id="finale-podium"></div>
+    <div class="others-finale-list" id="finale-others"></div>
+    <div class="vip-hint-banner">VIP-ведущий может запустить новую игру со своего телефона!</div>
+  </section>
+
+  <!-- 2.6. Мобильный контроллер игрока -->
+  <section id="screen-mobile" class="screen">
+    <div class="mob-header" id="mob-header">
+      <div class="mob-me">
+        <div id="mob-me-avatar"></div>
+        <div>
+          <span class="mob-me-name" id="mob-me-name">Комната ----</span>
+          <span class="mob-vip-tag" id="mob-vip-badge" style="display:none;">VIP</span>
+        </div>
+      </div>
+      <div class="mob-score-pill" id="mob-score-pill">0 шагов</div>
+    </div>
+    <div class="mob-body" id="mob-body"></div>
+  </section>
+
+  <script>
+  /* ======================================================================= */
+  /* БЛОК 3: ЗВУКОВОЙ ДВИЖОК (WEB AUDIO API — СИНТЕЗАТОР АРКАДНЫХ ЭФФЕКТОВ)  */
+  /* ======================================================================= */
+  const SoundFX = (() => {
+    let ctx = null;
+    let muted = false;
+
+    function init() {
+      if (!ctx) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (AudioCtx) ctx = new AudioCtx();
+      }
+      if (ctx && ctx.state === 'suspended') {
+        ctx.resume().catch(() => {});
+      }
+    }
+
+    function tone(freq, duration, type = 'sine', vol = 0.16, delay = 0, slideTo = null) {
+      if (muted) return;
+      init();
+      if (!ctx) return;
+      const now = ctx.currentTime + delay;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      if (slideTo) {
+        osc.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), now + duration);
+      }
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(vol, now + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + duration + 0.02);
+    }
+
+    return {
+      init,
+      toggleMute() {
+        muted = !muted;
+        return muted;
+      },
+      isMuted: () => muted,
+      // Вход игрока в лобби
+      playJoin() {
+        tone(523.25, 0.11, 'triangle', 0.18, 0);
+        tone(659.25, 0.11, 'triangle', 0.18, 0.08);
+        tone(783.99, 0.2, 'triangle', 0.22, 0.16);
+      },
+      // Заставка нового раунда
+      playRoundIntro() {
+        tone(440, 0.1, 'square', 0.1, 0);
+        tone(554.37, 0.1, 'square', 0.1, 0.09);
+        tone(659.25, 0.1, 'square', 0.11, 0.18);
+        tone(880, 0.25, 'triangle', 0.18, 0.27);
+      },
+      // Тиканье таймера
+      playTick(urgent = false) {
+        tone(urgent ? 980 : 640, 0.055, 'triangle', urgent ? 0.16 : 0.09);
+      },
+      // Правильный ответ / успех
+      playCorrect() {
+        tone(659.25, 0.11, 'triangle', 0.2, 0);
+        tone(987.77, 0.24, 'triangle', 0.22, 0.09);
+      },
+      // Неправильный ответ
+      playWrong() {
+        tone(240, 0.28, 'sawtooth', 0.14, 0, 125);
+      },
+      // Фальстарт / ловушка
+      playFalseStart() {
+        tone(310, 0.14, 'sawtooth', 0.18, 0, 190);
+        tone(250, 0.24, 'sawtooth', 0.18, 0.14, 130);
+      },
+      // Вспышка зелёного света
+      playGreenLight() {
+        tone(587.33, 0.09, 'square', 0.14, 0);
+        tone(880, 0.14, 'square', 0.16, 0.05);
+        tone(1174.66, 0.26, 'triangle', 0.22, 0.1);
+      },
+      // Музыкальные ноты для 4 цветов «Запомни порядок»
+      playColorTone(idx) {
+        const freqs = [329.63, 440.0, 554.37, 659.25];
+        tone(freqs[idx % 4], 0.28, 'triangle', 0.22, 0);
+      },
+      // Прыжок по шкале прогресса
+      playStepJump(steps = 1) {
+        for (let i = 0; i < Math.min(steps, 6); i++) {
+          tone(420 + i * 95, 0.13, 'triangle', 0.16, i * 0.09, 540 + i * 110);
+        }
+      },
+      // Фанфары победы в финале
+      playWinFanfare() {
+        const notes = [
+          [523.25, 0.14, 0],
+          [659.25, 0.14, 0.14],
+          [783.99, 0.14, 0.28],
+          [1046.5, 0.3, 0.42],
+          [783.99, 0.14, 0.76],
+          [1046.5, 0.55, 0.92]
+        ];
+        notes.forEach(([f, d, t]) => tone(f, d, 'triangle', 0.22, t));
+      }
+    };
+  })();
+
+  /* ======================================================================= */
+  /* БЛОК 4: ПЕРСОНАЖИ (18 SVG-ИКОНОК) И БАНК ВОПРОСОВ / ЗАДАНИЙ             */
+  /* ======================================================================= */
+  const AVATARS = [
+    {
+      id: 'ninja_cat', name: 'Кот-ниндзя', bg: 'linear-gradient(135deg,#2b3252,#141829)',
+      svg: `<svg viewBox="0 0 64 64"><polygon points="12,10 25,22 10,28" fill="#1e2238"/><polygon points="52,10 39,22 54,28" fill="#1e2238"/><circle cx="32" cy="36" r="21" fill="#232842"/><rect x="11" y="23" width="42" height="9" rx="4" fill="#ff3355"/><path d="M51 26 L61 21 L59 31 Z" fill="#ff3355"/><ellipse cx="32" cy="33" rx="16" ry="5.5" fill="#f7d7b5"/><circle cx="25" cy="33" r="3" fill="#111"/><circle cx="39" cy="33" r="3" fill="#111"/><circle cx="26" cy="32" r="1" fill="#fff"/><circle cx="40" cy="32" r="1" fill="#fff"/></svg>`
+    },
+    {
+      id: 'duck', name: 'Утка', bg: 'linear-gradient(135deg,#38b6ff,#1b6ca8)',
+      svg: `<svg viewBox="0 0 64 64"><circle cx="32" cy="35" r="20" fill="#ffd93b"/><path d="M27 16 Q32 7 38 15" stroke="#ffd93b" stroke-width="5" fill="none" stroke-linecap="round"/><circle cx="24" cy="30" r="3.2" fill="#1a1a2e"/><circle cx="40" cy="30" r="3.2" fill="#1a1a2e"/><circle cx="25" cy="29" r="1.1" fill="#fff"/><circle cx="41" cy="29" r="1.1" fill="#fff"/><ellipse cx="32" cy="40" rx="11" ry="6" fill="#ff7b00"/><path d="M22 40 Q32 45 42 40" stroke="#cc5800" stroke-width="2" fill="none"/></svg>`
+    },
+    {
+      id: 'astronaut', name: 'Космонавт', bg: 'linear-gradient(135deg,#7b2ff7,#3a1078)',
+      svg: `<svg viewBox="0 0 64 64"><circle cx="32" cy="34" r="22" fill="#eef2ff"/><rect x="15" y="21" width="34" height="23" rx="11" fill="#18224b"/><path d="M20 25 Q28 21 37 24" stroke="#5ce1e6" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="43" cy="34" r="2.5" fill="#ffde59"/><rect x="23" y="50" width="18" height="6" rx="3" fill="#ff3e5e"/></svg>`
+    },
+    {
+      id: 'cactus', name: 'Кактус', bg: 'linear-gradient(135deg,#ff9a44,#fc6076)',
+      svg: `<svg viewBox="0 0 64 64"><rect x="21" y="16" width="22" height="38" rx="11" fill="#20c96b"/><path d="M21 36 H14 Q10 36 10 31 V25" stroke="#20c96b" stroke-width="7" fill="none" stroke-linecap="round"/><path d="M43 32 H50 Q54 32 54 27 V22" stroke="#20c96b" stroke-width="7" fill="none" stroke-linecap="round"/><circle cx="32" cy="14" r="5" fill="#ff3b7f"/><circle cx="27" cy="30" r="2.6" fill="#112a1c"/><circle cx="37" cy="30" r="2.6" fill="#112a1c"/><path d="M28 38 Q32 42 36 38" stroke="#112a1c" stroke-width="2.5" fill="none" stroke-linecap="round"/></svg>`
+    },
+    {
+      id: 'hamster', name: 'Хомяк', bg: 'linear-gradient(135deg,#ff6cab,#7366ff)',
+      svg: `<svg viewBox="0 0 64 64"><circle cx="17" cy="18" r="7" fill="#e59856"/><circle cx="47" cy="18" r="7" fill="#e59856"/><circle cx="32" cy="35" r="20" fill="#f5b06c"/><ellipse cx="32" cy="40" rx="15" ry="11" fill="#fff3e3"/><circle cx="20" cy="39" r="5.5" fill="#ff9aa2" opacity="0.65"/><circle cx="44" cy="39" r="5.5" fill="#ff9aa2" opacity="0.65"/><circle cx="25" cy="30" r="3" fill="#231915"/><circle cx="39" cy="30" r="3" fill="#231915"/><ellipse cx="32" cy="35" rx="3" ry="2" fill="#ff6b81"/><rect x="30" y="39" width="4" height="5" rx="1" fill="#fff" stroke="#d49a6a" stroke-width="1"/></svg>`
+    },
+    {
+      id: 'alien', name: 'Пришелец', bg: 'linear-gradient(135deg,#1f2561,#0d9653)',
+      svg: `<svg viewBox="0 0 64 64"><path d="M32 8 V16" stroke="#80ff44" stroke-width="3.5"/><circle cx="32" cy="8" r="4" fill="#80ff44"/><ellipse cx="32" cy="36" rx="19" ry="21" fill="#70e83a"/><ellipse cx="23" cy="34" rx="5.5" ry="8" transform="rotate(-18 23 34)" fill="#111927"/><ellipse cx="41" cy="34" rx="5.5" ry="8" transform="rotate(18 41 34)" fill="#111927"/><circle cx="24" cy="31" r="2" fill="#fff"/><circle cx="40" cy="31" r="2" fill="#fff"/><circle cx="32" cy="23" r="3.5" fill="#111927"/><circle cx="32" cy="22" r="1.2" fill="#fff"/><path d="M27 47 Q32 50 37 47" stroke="#111927" stroke-width="2.5" fill="none" stroke-linecap="round"/></svg>`
+    },
+    {
+      id: 'toast', name: 'Тост', bg: 'linear-gradient(135deg,#00c6ff,#0072ff)',
+      svg: `<svg viewBox="0 0 64 64"><path d="M14 25 C10 15 22 12 32 14 C42 12 54 15 50 25 L50 50 C50 53 47 55 44 55 L20 55 C17 55 14 53 14 50 Z" fill="#c97b36"/><path d="M18 26 C15 19 24 17 32 18 C40 17 49 19 46 26 L46 49 L18 49 Z" fill="#f7d69c"/><rect x="27" y="23" width="10" height="8" rx="2" fill="#ffe135"/><circle cx="24" cy="37" r="2.8" fill="#2b1b0e"/><circle cx="40" cy="37" r="2.8" fill="#2b1b0e"/><path d="M28 42 Q32 46 36 42" stroke="#2b1b0e" stroke-width="2.5" fill="none" stroke-linecap="round"/></svg>`
+    },
+    {
+      id: 'robot', name: 'Робот', bg: 'linear-gradient(135deg,#f857a6,#ff5858)',
+      svg: `<svg viewBox="0 0 64 64"><line x1="32" y1="8" x2="32" y2="17" stroke="#99b3cc" stroke-width="3.5"/><circle cx="32" cy="8" r="4" fill="#ffde59"/><rect x="14" y="17" width="36" height="34" rx="9" fill="#89a5c2"/><rect x="19" y="24" width="26" height="12" rx="5" fill="#182238"/><circle cx="26" cy="30" r="3.5" fill="#18e0ff"/><circle cx="38" cy="30" r="3.5" fill="#18e0ff"/><rect x="23" y="41" width="18" height="5" rx="2" fill="#eef5fc"/></svg>`
+    },
+    {
+      id: 'penguin', name: 'Пингвин', bg: 'linear-gradient(135deg,#4facfe,#00f2fe)',
+      svg: `<svg viewBox="0 0 64 64"><ellipse cx="32" cy="36" rx="19" ry="21" fill="#1d243b"/><ellipse cx="32" cy="40" rx="13" ry="15" fill="#ffffff"/><circle cx="25" cy="27" r="3.5" fill="#fff"/><circle cx="39" cy="27" r="3.5" fill="#fff"/><circle cx="25" cy="27" r="2" fill="#111"/><circle cx="39" cy="27" r="2" fill="#111"/><polygon points="27,33 37,33 32,40" fill="#ff9f1c"/></svg>`
+    },
+    {
+      id: 'fox', name: 'Лиса', bg: 'linear-gradient(135deg,#4776e6,#8e54e9)',
+      svg: `<svg viewBox="0 0 64 64"><polygon points="12,11 26,22 15,32" fill="#ff6b1a"/><polygon points="52,11 38,22 49,32" fill="#ff6b1a"/><ellipse cx="32" cy="37" rx="20" ry="18" fill="#ff7722"/><path d="M13 38 Q23 35 32 52 Q41 35 51 38 Q44 54 32 55 Q20 54 13 38 Z" fill="#fff4eb"/><circle cx="24" cy="33" r="2.8" fill="#1e1510"/><circle cx="40" cy="33" r="2.8" fill="#1e1510"/><circle cx="32" cy="43" r="3.5" fill="#1e1510"/></svg>`
+    },
+    {
+      id: 'panda', name: 'Панда', bg: 'linear-gradient(135deg,#11998e,#38ef7d)',
+      svg: `<svg viewBox="0 0 64 64"><circle cx="16" cy="18" r="7" fill="#1b1e28"/><circle cx="48" cy="18" r="7" fill="#1b1e28"/><circle cx="32" cy="36" r="20" fill="#ffffff"/><ellipse cx="23" cy="33" rx="5.5" ry="7" transform="rotate(20 23 33)" fill="#1b1e28"/><ellipse cx="41" cy="33" rx="5.5" ry="7" transform="rotate(-20 41 33)" fill="#1b1e28"/><circle cx="24" cy="32" r="2" fill="#fff"/><circle cx="40" cy="32" r="2" fill="#fff"/><ellipse cx="32" cy="41" rx="3.5" ry="2.4" fill="#1b1e28"/></svg>`
+    },
+    {
+      id: 'dragon', name: 'Дракон', bg: 'linear-gradient(135deg,#f12711,#f5af19)',
+      svg: `<svg viewBox="0 0 64 64"><polygon points="17,10 24,22 14,22" fill="#ffd93b"/><polygon points="47,10 40,22 50,22" fill="#ffd93b"/><circle cx="32" cy="36" r="19" fill="#d92045"/><ellipse cx="32" cy="42" rx="13" ry="9" fill="#ff5964"/><circle cx="24" cy="30" r="3" fill="#ffe047"/><circle cx="40" cy="30" r="3" fill="#ffe047"/><circle cx="28" cy="41" r="2" fill="#78091d"/><circle cx="36" cy="41" r="2" fill="#78091d"/></svg>`
+    },
+    {
+      id: 'dino', name: 'Динозавр', bg: 'linear-gradient(135deg,#6a11cb,#2575fc)',
+      svg: `<svg viewBox="0 0 64 64"><polygon points="20,13 26,8 30,15" fill="#ff9f1c"/><polygon points="30,12 36,7 40,15" fill="#ff9f1c"/><rect x="15" y="15" width="34" height="36" rx="15" fill="#32d26a"/><circle cx="25" cy="27" r="3.2" fill="#13291b"/><circle cx="39" cy="27" r="3.2" fill="#13291b"/><path d="M20 40 H44" stroke="#13291b" stroke-width="3" stroke-linecap="round"/><polygon points="23,40 26,45 29,40" fill="#fff"/><polygon points="35,40 38,45 41,40" fill="#fff"/></svg>`
+    },
+    {
+      id: 'octopus', name: 'Осьминог', bg: 'linear-gradient(135deg,#00b4db,#0083b0)',
+      svg: `<svg viewBox="0 0 64 64"><circle cx="32" cy="29" r="17" fill="#b845ff"/><circle cx="17" cy="46" r="5" fill="#b845ff"/><circle cx="27" cy="49" r="5" fill="#b845ff"/><circle cx="37" cy="49" r="5" fill="#b845ff"/><circle cx="47" cy="46" r="5" fill="#b845ff"/><circle cx="25" cy="28" r="3.2" fill="#fff"/><circle cx="39" cy="28" r="3.2" fill="#fff"/><circle cx="25" cy="28" r="1.7" fill="#190a29"/><circle cx="39" cy="28" r="1.7" fill="#190a29"/><circle cx="32" cy="36" r="3" fill="#6b15a3"/></svg>`
+    },
+    {
+      id: 'frog', name: 'Лягушка', bg: 'linear-gradient(135deg,#8e2de2,#4a00e0)',
+      svg: `<svg viewBox="0 0 64 64"><circle cx="21" cy="20" r="8" fill="#3cd070"/><circle cx="43" cy="20" r="8" fill="#3cd070"/><circle cx="21" cy="20" r="4.5" fill="#fff"/><circle cx="43" cy="20" r="4.5" fill="#fff"/><circle cx="21" cy="20" r="2.3" fill="#111"/><circle cx="43" cy="20" r="2.3" fill="#111"/><ellipse cx="32" cy="38" rx="20" ry="15" fill="#3cd070"/><circle cx="19" cy="38" r="4" fill="#ff8fab" opacity="0.7"/><circle cx="45" cy="38" r="4" fill="#ff8fab" opacity="0.7"/><path d="M22 39 Q32 47 42 39" stroke="#134e27" stroke-width="3" fill="none" stroke-linecap="round"/></svg>`
+    },
+    {
+      id: 'unicorn', name: 'Единорог', bg: 'linear-gradient(135deg,#ff758c,#ff7eb3)',
+      svg: `<svg viewBox="0 0 64 64"><polygon points="32,5 26,21 38,21" fill="#ffd93b"/><circle cx="20" cy="21" r="6" fill="#ff4ecd"/><circle cx="44" cy="21" r="6" fill="#38e4ff"/><circle cx="32" cy="37" r="18" fill="#ffffff"/><ellipse cx="32" cy="43" rx="12" ry="8" fill="#ffd6ec"/><circle cx="25" cy="33" r="2.8" fill="#2c1638"/><circle cx="39" cy="33" r="2.8" fill="#2c1638"/><circle cx="28" cy="43" r="1.8" fill="#db5a9b"/><circle cx="36" cy="43" r="1.8" fill="#db5a9b"/></svg>`
+    },
+    {
+      id: 'ghost', name: 'Призрак', bg: 'linear-gradient(135deg,#434343,#1f1c2c)',
+      svg: `<svg viewBox="0 0 64 64"><path d="M15 32 A17 17 0 0 1 49 32 L49 52 L42 47 L35 52 L29 47 L22 52 L15 47 Z" fill="#eef4ff"/><ellipse cx="26" cy="31" rx="3.2" ry="4.5" fill="#181c36"/><ellipse cx="38" cy="31" rx="3.2" ry="4.5" fill="#181c36"/><ellipse cx="32" cy="40" rx="4" ry="4.5" fill="#ff5e84"/></svg>`
+    },
+    {
+      id: 'capybara', name: 'Капибара', bg: 'linear-gradient(135deg,#20bf55,#01baef)',
+      svg: `<svg viewBox="0 0 64 64"><circle cx="32" cy="14" r="5.5" fill="#ff8c00"/><path d="M32 8 Q35 6 37 9" stroke="#1b8a3d" stroke-width="2" fill="none"/><circle cx="17" cy="24" r="5" fill="#7a4b2a"/><circle cx="47" cy="24" r="5" fill="#7a4b2a"/><rect x="14" y="20" width="36" height="32" rx="15" fill="#a86b3e"/><rect x="23" y="30" width="18" height="17" rx="7" fill="#85502b"/><path d="M20 29 H25" stroke="#261509" stroke-width="2.8" stroke-linecap="round"/><path d="M39 29 H44" stroke="#261509" stroke-width="2.8" stroke-linecap="round"/><circle cx="29" cy="35" r="1.8" fill="#261509"/><circle cx="35" cy="35" r="1.8" fill="#261509"/><path d="M32 38 V43 M28 43 Q32 45 36 43" stroke="#261509" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg>`
+    }
+  ];
+
+  function renderAvatarHTML(avatarId, extraClass = '') {
+    const av = AVATARS.find(a => a.id === avatarId) || AVATARS[0];
+    return `<div class="avatar-circle ${extraClass}" style="background:${av.bg}">${av.svg}</div>`;
+  }
+
+  /* Категории игр */
+  const CATEGORIES = [
+    { id: 'cat1', name: 'Мини-тесты', icon: '🧠', games: ['quiz', 'true_false', 'who_earlier'] },
+    { id: 'cat2', name: 'Гонка пальцев', icon: '⚡', games: ['type_first', 'tap_battle', 'find_symbol'] },
+    { id: 'cat3', name: 'Фокус и память', icon: '👀', games: ['what_changed', 'odd_one_out', 'memory_sequence'] },
+    { id: 'cat4', name: 'Нервы и тайминг', icon: '🎯', games: ['traffic_light', 'stop_frame', 'trap_shapes'] }
+  ];
+
+  /* 4.1. Банк для «Быстрый квиз» (30 вопросов) */
+  const QUIZ_BANK = [
+    { q: 'Сколько сердец у осьминога?', opts: ['Одно', 'Два', 'Три', 'Восемь'], ans: 2 },
+    { q: 'Какая планета Солнечной системы вращается «лёжа на боку»?', opts: ['Марс', 'Уран', 'Юпитер', 'Меркурий'], ans: 1 },
+    { q: 'Какой продукт никогда не портится и может храниться тысячелетиями?', opts: ['Натуральный мёд', 'Сливочное масло', 'Молоко', 'Апельсиновый сок'], ans: 0 },
+    { q: 'Какая птица умеет летать хвостом вперёд?', opts: ['Ласточка', 'Колибри', 'Тукан', 'Сапсан'], ans: 1 },
+    { q: 'Из чего в основном состоит рог носорога?', opts: ['Из кости', 'Из дерева', 'Из кератина (как волосы)', 'Из эмали'], ans: 2 },
+    { q: 'В какой стране изобрели пиццу «Маргарита»?', opts: ['Франция', 'США', 'Испания', 'Италия'], ans: 3 },
+    { q: 'Какого цвета кожа у белого медведя под шерстью?', opts: ['Розовая', 'Чёрная', 'Белая', 'Голубая'], ans: 1 },
+    { q: 'Сколько клавиш у классического фортепиано?', opts: ['64', '76', '88', '100'], ans: 2 },
+    { q: 'Какой океан самый большой по площади?', opts: ['Тихий', 'Атлантический', 'Индийский', 'Северный Ледовитый'], ans: 0 },
+    { q: 'Кто нарисовал «Звёздную ночь»?', opts: ['Пабло Пикассо', 'Винсент ван Гог', 'Клод Моне', 'Сальвадор Дали'], ans: 1 },
+    { q: 'Какое сухопутное животное самое быстрое на короткой дистанции?', opts: ['Лев', 'Страус', 'Гепард', 'Антилопа'], ans: 2 },
+    { q: 'Какой химический элемент обозначается символом Au?', opts: ['Серебро', 'Алюминий', 'Аргон', 'Золото'], ans: 3 },
+    { q: 'В каком городе находится знаменитый фонтан Треви?', opts: ['Рим', 'Париж', 'Вена', 'Мадрид'], ans: 0 },
+    { q: 'Сколько минут длится один период в хоккее с шайбой?', opts: ['15 минут', '20 минут', '25 минут', '30 минут'], ans: 1 },
+    { q: 'У какого животного отпечатки пальцев почти неотличимы от человеческих?', opts: ['Енот', 'Панда', 'Коала', 'Кенгуру'], ans: 2 },
+    { q: 'Какой газ составляет около 78% атмосферы Земли?', opts: ['Кислород', 'Углекислый газ', 'Водород', 'Азот'], ans: 3 },
+    { q: 'Как называется самый высокий водопад в мире?', opts: ['Анхель', 'Ниагарский', 'Виктория', 'Игуасу'], ans: 0 },
+    { q: 'Чем с точки зрения ботаники является обычный банан?', opts: ['Орехом', 'Ягодой', 'Корнеплодом', 'Костянкой'], ans: 1 },
+    { q: 'Сколько костей у взрослой акулы?', opts: ['206', '112', 'Ни одной (только хрящи)', '350'], ans: 2 },
+    { q: 'Какой музыкальный инструмент называют «королём инструментов»?', opts: ['Скрипка', 'Барабан', 'Укулеле', 'Орган'], ans: 3 },
+    { q: 'Как звали корабль капитана Джека Воробья?', opts: ['Чёрная Жемчужина', 'Летучий Голландец', 'Наутилус', 'Аврора'], ans: 0 },
+    { q: 'Какой металл остаётся жидким при комнатной температуре?', opts: ['Олово', 'Ртуть', 'Свинец', 'Цинк'], ans: 1 },
+    { q: 'Где у кузнечика находятся «уши» (органы слуха)?', opts: ['На усиках', 'На спине', 'На передних лапках', 'На хвосте'], ans: 2 },
+    { q: 'Какая планета находится ближе всех к Солнцу?', opts: ['Венера', 'Марс', 'Земля', 'Меркурий'], ans: 3 },
+    { q: 'Сколько цветов в классической радуге?', opts: ['Семь', 'Шесть', 'Восемь', 'Пять'], ans: 0 },
+    { q: 'Какое животное спит стоя и может видеть сны всего за пару часов?', opts: ['Слон', 'Лошадь', 'Бобр', 'Енот'], ans: 1 },
+    { q: 'В какой стране появились суши в современном виде?', opts: ['Китай', 'Корея', 'Япония', 'Таиланд'], ans: 2 },
+    { q: 'Как называется наука о грибах?', opts: ['Ботаника', 'Зоология', 'Орнитология', 'Микология'], ans: 3 },
+    { q: 'Какой витамин вырабатывается в коже на солнечном свете?', opts: ['Витамин D', 'Витамин C', 'Витамин A', 'Витамин B12'], ans: 0 },
+    { q: 'Кто написал сказку «Маленький принц»?', opts: ['Жюль Верн', 'Антуан де Сент-Экзюпери', 'Ганс Христиан Андерсен', 'Шарль Перро'], ans: 1 }
+  ];
+
+  /* 4.2. Банк для «Правда или фейк» (20 фактов) */
+  const TRUE_FALSE_BANK = [
+    { fact: 'У вомбатов кубические какашки — чтобы они не скатывались с камней.', isTrue: true, note: 'Чистая правда! Так вомбаты метят территорию на возвышенностях.' },
+    { fact: 'Великую Китайскую стену легко видно невооружённым глазом с Луны.', isTrue: false, note: 'Брехня! Она слишком узкая — даже с низкой орбиты её трудно разглядеть без оптики.' },
+    { fact: 'Клубника с точки зрения ботаники не является настоящей ягодой, а вот арбуз и банан — ягоды.', isTrue: true, note: 'Правда! Настоящие плоды клубники — крошечные орешки на её поверхности.' },
+    { fact: 'Золотые рыбки помнят события всего 3 секунды.', isTrue: false, note: 'Миф! Учёные доказали, что рыбы помнят маршруты и сигналы месяцами.' },
+    { fact: 'Фламинго рождаются серыми, а розовыми становятся из-за еды (креветок и водорослей).', isTrue: true, note: 'Правда! Каротиноиды в рационе окрашивают перья.' },
+    { fact: 'На Венере сутки длятся дольше, чем целый год.', isTrue: true, note: 'Правда! Оборот вокруг своей оси занимает 243 земных дня, а вокруг Солнца — 225.' },
+    { fact: 'Страусы при опасности прячут голову глубоко в песок.', isTrue: false, note: 'Брехня! Они лишь пригибают шею к земле или убегают со скоростью до 70 км/ч.' },
+    { fact: 'Морские выдры (каланы) держатся за лапки во сне, чтобы их не унесло течением друг от друга.', isTrue: true, note: 'Правда! Самый милый факт из мира океана.' },
+    { fact: 'Молния никогда не бьёт в одно и то же место дважды.', isTrue: false, note: 'Брехня! В шпиль Эмпайр-стейт-билдинг молния бьёт около 25 раз в год.' },
+    { fact: 'Коровы умеют подниматься по лестнице вверх, но физически не могут спуститься вниз без помощи.', isTrue: true, note: 'Правда! Строение их коленей и распределение веса мешают безопасному спуску.' },
+    { fact: 'Зажигалку изобрели раньше, чем обычные серные спички.', isTrue: true, note: 'Правда! Огниво Дёберейнера появилось в 1823 году, а привычные спички — позже.' },
+    { fact: 'Хамелеоны меняют цвет исключительно для маскировки под цвет обоев или травы.', isTrue: false, note: 'Брехня! Главная причина смены цвета — эмоции, общение и терморегуляция.' },
+    { fact: 'Снежинки всегда имеют строго 8 лучей.', isTrue: false, note: 'Брехня! Молекулы воды образуют шестиугольную решётку — у снежинок 6 лучей.' },
+    { fact: 'Шотландия выбрала единорога своим официальным национальным животным.', isTrue: true, note: 'Правда! Единорог — геральдический символ Шотландии с XIV века.' },
+    { fact: 'Быки приходят в ярость именно от красного цвета плаща матадора.', isTrue: false, note: 'Брехня! Быки не различают красный — их раздражает резкое движение ткани.' },
+    { fact: 'Облако средней кучевой формы весит примерно столько же, сколько 80–100 слонов.', isTrue: true, note: 'Правда! Около 500 тонн мельчайших капель воды.' },
+    { fact: 'Пингвины живут и в Антарктиде, и в Арктике рядом с белыми медведями.', isTrue: false, note: 'Брехня! В дикой природе пингвины обитают в Южном полушарии (до Галапагосов).' },
+    { fact: 'Эйфелева башня летом вырастает примерно на 15 сантиметров из-за жары.', isTrue: true, note: 'Правда! Тепловое расширение металла поднимает верхушку.' },
+    { fact: 'Летучие мыши абсолютно слепы.', isTrue: false, note: 'Брехня! У них нормальное зрение, просто ночью эхолокация удобнее.' },
+    { fact: 'Капибары — самые крупные современные грызуны на планете.', isTrue: true, note: 'Чистая правда! Вес взрослой капибары достигает 60 кг.' }
+  ];
+
+  /* 4.3. Банк для «Кто раньше?» (16 пар) */
+  const WHO_EARLIER_BANK = [
+    { a: 'Первый iPhone', yearA: 2007, b: 'Запуск YouTube', yearB: 2005 },
+    { a: 'Мультфильм «Шрек»', yearA: 2001, b: 'Мультфильм «В поисках Немо»', yearB: 2003 },
+    { a: 'Полёт Юрия Гагарина', yearA: 1961, b: 'Первый кубик Рубика', yearB: 1974 },
+    { a: 'Основание компании Nintendo', yearA: 1889, b: 'Постройка Титаника', yearB: 1912 },
+    { a: 'Первый фильм «Гарри Поттер»', yearA: 2001, b: 'Фильм «Матрица»', yearB: 1999 },
+    { a: 'Изобретение велосипеда с педалями', yearA: 1860, b: 'Первый полёт братьев Райт', yearB: 1903 },
+    { a: 'Игра Minecraft', yearA: 2009, b: 'Игра Tetris', yearB: 1984 },
+    { a: 'Открытие Эйфелевой башни', yearA: 1889, b: 'Первые современные Олимпийские игры', yearB: 1896 },
+    { a: 'Мультфильм «Король Лев»', yearA: 1994, b: 'Мультфильм «История игрушек»', yearB: 1995 },
+    { a: 'Появление кубиков LEGO из пластика', yearA: 1949, b: 'Высадка человека на Луну', yearB: 1969 },
+    { a: 'Создание поисковика Google', yearA: 1998, b: 'Запуск Википедии', yearB: 2001 },
+    { a: 'Изобретение микроволновки', yearA: 1945, b: 'Первый компакт-диск (CD)', yearB: 1982 },
+    { a: 'Первый фильм «Звёздные войны»', yearA: 1977, b: 'Фильм «Назад в будущее»', yearB: 1985 },
+    { a: 'Изобретение телефона Беллом', yearA: 1876, b: 'Открытие пенициллина', yearB: 1928 },
+    { a: 'Первая консоль PlayStation', yearA: 1994, b: 'Выход Windows 95', yearB: 1995 },
+    { a: 'Появление смайлика :-) в переписке', yearA: 1982, b: 'Первая SMS в истории', yearB: 1992 }
+  ];
+
+  /* 4.4. Банк слов/кодов для «Набери первым» (28 штук) */
+  const TYPE_WORDS_BANK = [
+    'КОТ-2027', 'ПИЦЦА', 'КОСМОС', 'КАПИБАРА', 'ПЕЛЬМЕШКИ', 'ТУРБО-88', 'БУТЕРБРОД',
+    'ДИНОЗАВР', 'КАРАОКЕ', 'МАРМЕЛАД', 'РАКЕТА-7', 'ЛИМОНАД', 'ЧЕБУРЕК', 'ПИНГВИН',
+    'БАТУТ-99', 'МОРОЖЕНОЕ', 'САМОКАТ', 'КОМБО-55', 'АНАНАС', 'ДРАКОН', 'ПОПКОРН',
+    'НИНДЗЯ', 'КАКТУС-3', 'ФОНТАН', 'ГИТАРА', 'МЕТЕОР', 'ВАФЛИ-77', 'ПАНДА'
+  ];
+
+  /* 4.5. Символы для «Найди символ» (16 штук) */
+  const SYMBOLS_POOL = [
+    { icon: '⭐', label: 'ЗВЕЗДА', color: '#ffcc29' },
+    { icon: '⚡', label: 'МОЛНИЯ', color: '#ff9f1c' },
+    { icon: '💎', label: 'КРИСТАЛЛ', color: '#18e0ff' },
+    { icon: '🍕', label: 'ПИЦЦА', color: '#ff5e57' },
+    { icon: '🚀', label: 'РАКЕТА', color: '#9d5cff' },
+    { icon: '👑', label: 'КОРОНА', color: '#ffd32a' },
+    { icon: '🍀', label: 'КЛЕВЕР', color: '#22e58a' },
+    { icon: '🎸', label: 'ГИТАРА', color: '#ff3b7f' },
+    { icon: '🎈', label: 'ШАРИК', color: '#ff4757' },
+    { icon: '🍩', label: 'ПОНЧИК', color: '#ff7eb3' },
+    { icon: '🛸', label: 'НЛО', color: '#5ce1e6' },
+    { icon: '🔥', label: 'ОГОНЬ', color: '#ff7f50' },
+    { icon: '🎯', label: 'МИШЕНЬ', color: '#ff3e5e' },
+    { icon: '🌙', label: 'ЛУНА', color: '#ffeaa7' },
+    { icon: '🍉', label: 'АРБУЗ', color: '#2ed573' },
+    { icon: '🎲', label: 'КУБИК', color: '#dfe4ea' }
+  ];
+
+  /* 4.6. Предметы для «Что изменилось?» */
+  const SCENE_OBJECTS = [
+    { icon: '🍎', name: 'Яблоко' }, { icon: '🚗', name: 'Машина' },
+    { icon: '🎈', name: 'Шарик' }, { icon: '🎸', name: 'Гитара' },
+    { icon: '👑', name: 'Корона' }, { icon: '🌵', name: 'Кактус' },
+    { icon: '🍕', name: 'Пицца' }, { icon: '🚀', name: 'Ракета' },
+    { icon: '🐸', name: 'Лягушка' }, { icon: '⏰', name: 'Будильник' },
+    { icon: '🎁', name: 'Подарок' }, { icon: '🍦', name: 'Мороженое' },
+    { icon: '⚽', name: 'Мяч' }, { icon: '🔑', name: 'Ключ' },
+    { icon: '🎩', name: 'Шляпа' }, { icon: '🍩', name: 'Пончик' },
+    { icon: '📷', name: 'Камера' }, { icon: '☂️', name: 'Зонтик' },
+    { icon: '💎', name: 'Алмаз' }, { icon: '🧸', name: 'Мишка' }
+  ];
+  const SCENE_BG_COLORS = [
+    { name: 'синий', css: 'linear-gradient(135deg,#2575fc,#184bb5)' },
+    { name: 'красный', css: 'linear-gradient(135deg,#ff3e5e,#b81d38)' },
+    { name: 'зелёный', css: 'linear-gradient(135deg,#16c973,#0c854a)' },
+    { name: 'жёлтый', css: 'linear-gradient(135deg,#ffb800,#c98200)' }
+  ];
+
+  /* 4.7. Пары эмодзи для «Найди лишнего» (20 пар) */
+  const ODD_PAIRS_BANK = [
+    ['😄', '😅'], ['🎅', '🤶'], ['🐱', '😺'], ['🍏', '🍐'], ['🌕', '🌖'],
+    ['🔒', '🔓'], ['🐪', '🐫'], ['🍄', '🌰'], ['🤠', '🥳'], ['🍩', '🍪'],
+    ['🐝', '🐞'], ['⛄', '☃️'], ['🦊', '🐕'], ['🍒', '🍓'], ['😀', '😃'],
+    ['🌍', '🌎'], ['🏀', '🍊'], ['🎻', '🎸'], ['🐧', '🐦'], ['🧁', '🍰']
+  ];
+
+  /* 4.8. Цвета секторов и фигур */
+  const FOUR_COLORS = [
+    { id: 0, name: 'Синий', adjM: 'СИНИЙ', adjF: 'СИНЮЮ', hex: '#2575fc' },
+    { id: 1, name: 'Красный', adjM: 'КРАСНЫЙ', adjF: 'КРАСНУЮ', hex: '#ff3e5e' },
+    { id: 2, name: 'Зелёный', adjM: 'ЗЕЛЁНЫЙ', adjF: 'ЗЕЛЁНУЮ', hex: '#16c973' },
+    { id: 3, name: 'Жёлтый', adjM: 'ЖЁЛТЫЙ', adjF: 'ЖЁЛТУЮ', hex: '#ffb800' }
+  ];
+
+  const TRAP_SHAPES = [
+    { id: 'circle', gender: 'M', acc: 'КРУГ', svg: c => `<svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="50" fill="${c}" stroke="#fff" stroke-width="6"/></svg>` },
+    { id: 'square', gender: 'M', acc: 'КВАДРАТ', svg: c => `<svg viewBox="0 0 120 120"><rect x="14" y="14" width="92" height="92" rx="14" fill="${c}" stroke="#fff" stroke-width="6"/></svg>` },
+    { id: 'triangle', gender: 'M', acc: 'ТРЕУГОЛЬНИК', svg: c => `<svg viewBox="0 0 120 120"><polygon points="60,10 112,104 8,104" fill="${c}" stroke="#fff" stroke-width="6" stroke-linejoin="round"/></svg>` },
+    { id: 'star', gender: 'F', acc: 'ЗВЕЗДУ', svg: c => `<svg viewBox="0 0 120 120"><polygon points="60,8 75,42 112,46 84,71 92,108 60,89 28,108 36,71 8,46 45,42" fill="${c}" stroke="#fff" stroke-width="5" stroke-linejoin="round"/></svg>` }
+  ];
+
+  /* Утилиты */
+  function shuffle(arr) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  function escapeHTML(str) {
+    return String(str).replace(/[&<>"']/g, ch => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[ch]));
+  }
+
+  function normalizeWord(str) {
+    return String(str || '').trim().toUpperCase().replace(/Ё/g, 'Е');
+  }
+
+  /* Конфетти для финала */
+  const Confetti = (() => {
+    let animId = null;
+    let particles = [];
+    const canvas = document.getElementById('confetti-canvas');
+    const c = canvas.getContext('2d');
+
+    function resize() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resize);
+
+    function start() {
+      resize();
+      const cols = ['#ffcc29', '#ff3b7f', '#18e0ff', '#22e58a', '#9d5cff', '#ffffff'];
+      particles = Array.from({ length: 150 }, () => ({
+        x: Math.random() * canvas.width,
+        y: Math.random() * -canvas.height,
+        w: 8 + Math.random() * 8,
+        h: 10 + Math.random() * 10,
+        vx: -2 + Math.random() * 4,
+        vy: 2.5 + Math.random() * 4.5,
+        rot: Math.random() * Math.PI * 2,
+        vr: -0.12 + Math.random() * 0.24,
+        col: cols[Math.floor(Math.random() * cols.length)]
+      }));
+      if (animId) cancelAnimationFrame(animId);
+      loop();
+    }
+
+    function loop() {
+      c.clearRect(0, 0, canvas.width, canvas.height);
+      for (const p of particles) {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.rot += p.vr;
+        if (p.y > canvas.height + 20) {
+          p.y = -20;
+          p.x = Math.random() * canvas.width;
+        }
+        c.save();
+        c.translate(p.x, p.y);
+        c.rotate(p.rot);
+        c.fillStyle = p.col;
+        c.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+        c.restore();
+      }
+      animId = requestAnimationFrame(loop);
+    }
+
+    function stop() {
+      if (animId) cancelAnimationFrame(animId);
+      animId = null;
+      c.clearRect(0, 0, canvas.width, canvas.height);
+    }
+
+    return { start, stop };
+  })();
+
+  /* ======================================================================= */
+  /* БЛОК 5: ДВИЖОК ХОСТА, МИНИ-ИГР И ГОНОЧНОЙ ШКАЛЫ ПРОГРЕССА               */
+  /* ======================================================================= */
+  const PEER_PREFIX = 'tusa-party-ru-2026-';
+
+  const HostApp = (() => {
+    let peer = null;
+    let roomCode = '';
+    let players = []; // { sessionId, name, avatarId, steps, lastDelta, compliment, isVip, online, conn }
+    let preJoinConns = new Set();
+
+    let settings = {
+      rounds: 10,
+      categories: ['cat1', 'cat2', 'cat3', 'cat4'],
+      finalRushX2: true,
+      autoNext: true
+    };
+
+    let gameState = 'lobby'; // lobby | splash | playing | reveal | race | finale
+    let currentRound = 0;
+    let lastCategoryId = null;
+    let usedIndices = {
+      quiz: new Set(),
+      true_false: new Set(),
+      who_earlier: new Set(),
+      type_first: new Set(),
+      odd_one_out: new Set()
+    };
+    let recentGames = [];
+
+    // Таймеры текущего раунда
+    let activeTimers = [];
+    let timerRAF = null;
+    let roundCtx = null; // Данные активного раунда
+
+    function addTimeout(fn, ms) {
+      const id = setTimeout(fn, ms);
+      activeTimers.push({ type: 't', id });
+      return id;
+    }
+    function addInterval(fn, ms) {
+      const id = setInterval(fn, ms);
+      activeTimers.push({ type: 'i', id });
+      return id;
+    }
+    function clearRoundTimers() {
+      activeTimers.forEach(t => t.type === 't' ? clearTimeout(t.id) : clearInterval(t.id));
+      activeTimers = [];
+      if (timerRAF) cancelAnimationFrame(timerRAF);
+      timerRAF = null;
+    }
+
+    function showHostScreen(screenId) {
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+      document.getElementById(screenId).classList.add('active');
+    }
+
+    function setNetBadge(text, online = true) {
+      const badge = document.getElementById('net-badge');
+      const dot = document.getElementById('net-dot');
+      badge.style.display = 'flex';
+      document.getElementById('net-text').textContent = text;
+      dot.className = online ? 'dot-online' : 'dot-online dot-wait';
+    }
+
+    /* Запуск комнаты на ТВ/ноутбуке */
+    function startHost() {
+      SoundFX.init();
+      document.getElementById('sound-toggle').style.display = 'flex';
+      showHostScreen('screen-host-lobby');
+      createPeerWithRandomCode();
+      renderLobby();
+    }
+
+    function createPeerWithRandomCode() {
+      if (typeof Peer === 'undefined') {
+        setNetBadge('Загрузка PeerJS...', false);
+        setTimeout(createPeerWithRandomCode, 400);
+        return;
+      }
+      roomCode = String(Math.floor(1000 + Math.random() * 9000));
+      setNetBadge('Создание комнаты...', false);
+
+      peer = new Peer(PEER_PREFIX + roomCode, {
+        config: {
+          iceServers: [
+            { urls: 'stun:stun.l.google.com:19302' },
+            { urls: 'stun:global.stun.twilio.com:3478' }
+          ]
+        }
+      });
+
+      peer.on('open', () => {
+        setNetBadge(`Комната ${roomCode} онлайн`, true);
+        renderQRAndCode();
+      });
+
+      peer.on('connection', handleIncomingConnection);
+
+      peer.on('disconnected', () => {
+        setNetBadge('Переподключение к серверу...', false);
+        try { peer.reconnect(); } catch (_) {}
+      });
+
+      peer.on('error', err => {
+        if (err && err.type === 'unavailable-id') {
+          try { peer.destroy(); } catch (_) {}
+          createPeerWithRandomCode();
+        } else {
+          setNetBadge('Сеть готова (' + (err.type || 'ok') + ')', false);
+        }
+      });
+    }
+
+    let customBaseUrl = '';
+
+    function renderQRAndCode() {
+      document.getElementById('host-room-code').textContent = roomCode;
+      const defaultBase = window.location.href.split('?')[0].split('#')[0];
+      const baseUrl = customBaseUrl || defaultBase;
+      const joinUrl = `${baseUrl}?room=${roomCode}`;
+      document.getElementById('host-join-url').textContent = joinUrl;
+
+      const editBtn = document.getElementById('btn-edit-host-url');
+      if (editBtn) {
+        const isLocal = ['localhost', '127.0.0.1'].includes(window.location.hostname);
+        editBtn.style.display = (isLocal || customBaseUrl) ? 'inline-block' : 'none';
+        editBtn.onclick = () => {
+          const portPart = window.location.port ? `:${window.location.port}` : '';
+          const suggested = customBaseUrl || `http://192.168.1.X${portPart}${window.location.pathname}`;
+          const entered = window.prompt('Чтобы заходить с телефонов по одной Wi-Fi сети, укажи локальный IP ноутбука (например, http://192.168.1.15' + portPart + '/):', suggested);
+          if (entered !== null) {
+            customBaseUrl = entered.trim().split('?')[0];
+            renderQRAndCode();
+          }
+        };
+      }
+
+      const qrBox = document.getElementById('qr-box');
+      qrBox.innerHTML = '';
+      if (typeof QRCode !== 'undefined') {
+        new QRCode(qrBox, {
+          text: joinUrl,
+          width: 184,
+          height: 184,
+          colorDark: '#121336',
+          colorLight: '#ffffff',
+          correctLevel: QRCode.CorrectLevel.M
+        });
+      } else {
+        qrBox.innerHTML = `<div style="color:#111;font-weight:800;padding:12px;">Код: ${roomCode}</div>`;
+      }
+    }
+
+    /* Обработка подключений телефонов */
+    function handleIncomingConnection(conn) {
+      preJoinConns.add(conn);
+
+      conn.on('open', () => {
+        sendLobbyMetaTo(conn);
+      });
+
+      conn.on('data', msg => {
+        if (!msg || typeof msg !== 'object') return;
+        if (msg.type === 'hello') {
+          // Проверка авто-переподключения по sessionId
+          const existing = players.find(p => p.sessionId === msg.sessionId);
+          if (existing) {
+            preJoinConns.delete(conn);
+            existing.conn = conn;
+            existing.online = true;
+            conn._sessionId = existing.sessionId;
+            renderLobby();
+            updatePlayersStrip();
+            syncSinglePlayer(existing);
+          } else {
+            sendLobbyMetaTo(conn);
+          }
+        } else if (msg.type === 'join') {
+          handlePlayerJoin(conn, msg);
+        } else if (msg.type === 'vip_settings') {
+          handleVipSettings(conn, msg);
+        } else if (msg.type === 'vip_start') {
+          const p = getPlayerByConn(conn);
+          if (p && p.isVip && (gameState === 'lobby' || gameState === 'finale') && players.length >= 1) {
+            startNewGame();
+          }
+        } else if (msg.type === 'vip_back_lobby') {
+          const p = getPlayerByConn(conn);
+          if (p && p.isVip && gameState === 'finale') {
+            returnToLobby();
+          }
+        } else if (msg.type === 'vip_next_round') {
+          const p = getPlayerByConn(conn);
+          if (p && p.isVip && gameState === 'race') {
+            advanceAfterRace();
+          }
+        } else if (msg.type === 'action') {
+          const p = getPlayerByConn(conn);
+          if (p && gameState === 'playing' && roundCtx) {
+            handleGameAction(p, msg);
+          }
+        }
+      });
+
+      conn.on('close', () => {
+        preJoinConns.delete(conn);
+        if (conn._sessionId) {
+          const p = players.find(x => x.sessionId === conn._sessionId);
+          if (p) {
+            p.online = false;
+            // Если VIP отключился в лобби и есть другие онлайн-игроки — передадим VIP, но если он вернётся, всё ок
+            if (gameState === 'lobby' && p.isVip) {
+              const nextOnline = players.find(x => x.online && x.sessionId !== p.sessionId);
+              if (nextOnline) {
+                p.isVip = false;
+                nextOnline.isVip = true;
+                syncSinglePlayer(nextOnline);
+              }
+            }
+            renderLobby();
+            updatePlayersStrip();
+            // Проверим, вдруг раунд ждал только этого игрока
+            checkAllPlayersDone();
+          }
+        }
+      });
+    }
+
+    function getPlayerByConn(conn) {
+      return players.find(p => p.sessionId === conn._sessionId || p.conn === conn);
+    }
+
+    function getTakenAvatars(excludeSessionId = null) {
+      return players.filter(p => p.sessionId !== excludeSessionId).map(p => p.avatarId);
+    }
+
+    function sendLobbyMetaTo(conn) {
+      safeSend(conn, {
+        type: 'lobby_meta',
+        takenAvatars: getTakenAvatars(conn._sessionId),
+        playerCount: players.length,
+        roomFull: players.length >= 8
+      });
+    }
+
+    function broadcastLobbyMeta() {
+      preJoinConns.forEach(c => sendLobbyMetaTo(c));
+      players.forEach(p => {
+        if (p.online && p.conn) {
+          safeSend(p.conn, {
+            type: 'lobby_update',
+            isVip: p.isVip,
+            settings,
+            playerCount: players.length,
+            steps: p.steps
+          });
+        }
+      });
+    }
+
+    function safeSend(conn, payload) {
+      try {
+        if (conn && conn.open) conn.send(payload);
+      } catch (_) {}
+    }
+
+    function handlePlayerJoin(conn, msg) {
+      const cleanName = String(msg.name || '').trim().slice(0, 14) || 'Игрок';
+      const sid = String(msg.sessionId || ('s_' + Math.random().toString(36).slice(2)));
+      let existing = players.find(p => p.sessionId === sid);
+      // Также поддержим возврат по имени, если игрок был офлайн
+      if (!existing) {
+        existing = players.find(p => !p.online && p.name.toLowerCase() === cleanName.toLowerCase());
+      }
+
+      if (existing) {
+        existing.sessionId = sid;
+        existing.name = cleanName;
+        if (msg.avatarId && !getTakenAvatars(existing.sessionId).includes(msg.avatarId)) {
+          existing.avatarId = msg.avatarId;
+        }
+        existing.conn = conn;
+        existing.online = true;
+        conn._sessionId = existing.sessionId;
+        preJoinConns.delete(conn);
+        SoundFX.playJoin();
+        renderLobby();
+        broadcastLobbyMeta();
+        syncSinglePlayer(existing);
+        return;
+      }
+
+      if (players.length >= 8) {
+        safeSend(conn, { type: 'join_error', message: 'В комнате уже максимум 8 игроков!' });
+        return;
+      }
+
+      let avatarId = msg.avatarId;
+      const taken = getTakenAvatars();
+      if (!avatarId || taken.includes(avatarId)) {
+        const free = AVATARS.find(a => !taken.includes(a.id));
+        if (!free) return;
+        avatarId = free.id;
+      }
+
+      const isFirstVip = !players.some(p => p.isVip);
+      const newPlayer = {
+        sessionId: sid,
+        name: cleanName,
+        avatarId,
+        steps: 0,
+        lastDelta: 0,
+        compliment: '',
+        isVip: isFirstVip,
+        online: true,
+        conn
+      };
+      conn._sessionId = sid;
+      preJoinConns.delete(conn);
+      players.push(newPlayer);
+
+      SoundFX.playJoin();
+      renderLobby();
+      broadcastLobbyMeta();
+      syncSinglePlayer(newPlayer);
+    }
+
+    function handleVipSettings(conn, msg) {
+      const p = getPlayerByConn(conn);
+      if (!p || !p.isVip) return;
+      if ([10, 15, 20].includes(Number(msg.rounds))) {
+        settings.rounds = Number(msg.rounds);
+      }
+      if (Array.isArray(msg.categories) && msg.categories.length >= 1) {
+        const valid = msg.categories.filter(id => CATEGORIES.some(c => c.id === id));
+        if (valid.length >= 1) settings.categories = valid;
+      }
+      if (typeof msg.finalRushX2 === 'boolean') settings.finalRushX2 = msg.finalRushX2;
+      if (typeof msg.autoNext === 'boolean') settings.autoNext = msg.autoNext;
+
+      renderLobby();
+      broadcastLobbyMeta();
+    }
+
+    /* Отрисовка лобби на ТВ */
+    function renderLobby() {
+      // Пилюли настроек
+      const pillsEl = document.getElementById('host-settings-pills');
+      const catNames = settings.categories.length === 4
+        ? '🎲 Полный микс (4 категории)'
+        : settings.categories.map(id => CATEGORIES.find(c => c.id === id)?.icon).join(' ') + ` (${settings.categories.length} кат.)`;
+      pillsEl.innerHTML = `
+        <div class="setting-pill">🏁 Раундов: ${settings.rounds}</div>
+        <div class="setting-pill">${catNames}</div>
+        ${settings.finalRushX2 ? `<div class="setting-pill highlight">🔥 Финальный рывок x2</div>` : ''}
+      `;
+
+      document.getElementById('host-players-count').textContent = `Игроки: ${players.length} / 8`;
+      const vip = players.find(p => p.isVip);
+      document.getElementById('host-vip-banner').textContent = vip
+        ? `👑 VIP-ведущий: ${vip.name} — настраивает игру и жмёт «НАЧАТЬ ИГРУ»!`
+        : 'Ждём первого игрока — он станет VIP-ведущим!';
+
+      const grid = document.getElementById('host-players-grid');
+      let html = '';
+      for (let i = 0; i < 8; i++) {
+        const p = players[i];
+        if (p) {
+          const av = AVATARS.find(a => a.id === p.avatarId) || AVATARS[0];
+          html += `
+            <div class="player-slot filled ${p.online ? '' : 'offline'}">
+              ${p.isVip ? `<div class="vip-crown-badge">👑 VIP</div>` : ''}
+              ${renderAvatarHTML(p.avatarId)}
+              <div class="slot-player-name">${escapeHTML(p.name)}</div>
+              <div class="slot-char-name">${av.name}</div>
+              ${!p.online ? `<div class="offline-tag">переподключение...</div>` : ''}
+            </div>
+          `;
+        } else {
+          html += `
+            <div class="player-slot">
+              <div class="slot-empty-text">Свободно #${i + 1}</div>
+            </div>
+          `;
+        }
+      }
+      grid.innerHTML = html;
+    }
+
+    function returnToLobby() {
+      Confetti.stop();
+      clearRoundTimers();
+      gameState = 'lobby';
+      players.forEach(p => { p.steps = 0; p.lastDelta = 0; p.compliment = ''; });
+      showHostScreen('screen-host-lobby');
+      renderLobby();
+      players.forEach(p => syncSinglePlayer(p));
+    }
+
+    /* Старт новой партии */
+    function startNewGame() {
+      Confetti.stop();
+      clearRoundTimers();
+      currentRound = 0;
+      lastCategoryId = null;
+      recentGames = [];
+      players.forEach(p => {
+        p.steps = 0;
+        p.lastDelta = 0;
+        p.compliment = '';
+      });
+      nextRound();
+    }
+
+    /* Выбор категории и мини-игры (случайное чередование без повторов подряд) */
+    function pickNextMiniGame() {
+      const enabledCats = CATEGORIES.filter(c => settings.categories.includes(c.id));
+      let poolCats = enabledCats.length > 1
+        ? enabledCats.filter(c => c.id !== lastCategoryId)
+        : enabledCats;
+      const chosenCat = poolCats[Math.floor(Math.random() * poolCats.length)];
+      lastCategoryId = chosenCat.id;
+
+      let candidateGames = chosenCat.games.filter(g => !recentGames.includes(g));
+      if (candidateGames.length === 0) candidateGames = chosenCat.games;
+      const gameId = candidateGames[Math.floor(Math.random() * candidateGames.length)];
+      recentGames.push(gameId);
+      if (recentGames.length > Math.min(5, enabledCats.length * 2)) {
+        recentGames.shift();
+      }
+      return { cat: chosenCat, gameId };
+    }
+
+    function pickUniqueIndex(bankKey, totalLen) {
+      const set = usedIndices[bankKey];
+      if (set.size >= totalLen) set.clear();
+      const avail = [];
+      for (let i = 0; i < totalLen; i++) {
+        if (!set.has(i)) avail.push(i);
+      }
+      const idx = avail[Math.floor(Math.random() * avail.length)];
+      set.add(idx);
+      return idx;
+    }
+
+    function isRushRound() {
+      return settings.finalRushX2 && currentRound >= settings.rounds - 1;
+    }
+
+    /* Запуск очередного раунда (2 сек заставка -> игра) */
+    function nextRound() {
+      clearRoundTimers();
+      currentRound++;
+      const { cat, gameId } = pickNextMiniGame();
+      const meta = MINI_GAMES_META[gameId];
+
+      gameState = 'splash';
+      roundCtx = {
+        round: currentRound,
+        cat,
+        gameId,
+        meta,
+        rushX2: isRushRound(),
+        responses: new Map(), // sessionId -> { ok, scoreVal, timeMs, detail }
+        doneSet: new Set()    // sessionId ответивших/завершивших
+      };
+
+      showHostScreen('screen-host-game');
+      document.getElementById('tv-round-num').textContent = `РАУНД ${currentRound} / ${settings.rounds}`;
+      document.getElementById('tv-cat-name').textContent = `${cat.icon} ${cat.name}`;
+      document.getElementById('tv-x2-badge').style.display = roundCtx.rushX2 ? 'inline-block' : 'none';
+      document.getElementById('tv-timer-text').textContent = '';
+      document.getElementById('tv-timer-bar').style.width = '100%';
+
+      document.getElementById('host-stage').innerHTML = `
+        <div class="splash-box">
+          <div class="splash-cat">${cat.icon} ${cat.name}</div>
+          <div class="splash-title">${meta.title}</div>
+          <div class="splash-rule">${meta.rule}</div>
+        </div>
+      `;
+      updatePlayersStrip();
+      SoundFX.playRoundIntro();
+
+      broadcastToPlayers({
+        type: 'splash',
+        round: currentRound,
+        maxRounds: settings.rounds,
+        title: meta.title,
+        rule: meta.rule,
+        rushX2: roundCtx.rushX2
+      });
+
+      addTimeout(() => {
+        beginMiniGame(gameId);
+      }, 2200);
+    }
+
+    function broadcastToPlayers(payload) {
+      players.forEach(p => {
+        if (p.online && p.conn) {
+          safeSend(p.conn, { ...payload, isVip: p.isVip, steps: p.steps });
+        }
+      });
+    }
+
+    function syncSinglePlayer(p) {
+      if (!p.online || !p.conn) return;
+      if (gameState === 'lobby') {
+        safeSend(p.conn, {
+          type: 'joined_ok',
+          player: { sessionId: p.sessionId, name: p.name, avatarId: p.avatarId, steps: p.steps },
+          isVip: p.isVip,
+          settings,
+          playerCount: players.length
+        });
+      } else if (gameState === 'splash' && roundCtx) {
+        safeSend(p.conn, {
+          type: 'joined_ok',
+          player: { sessionId: p.sessionId, name: p.name, avatarId: p.avatarId, steps: p.steps },
+          isVip: p.isVip,
+          settings,
+          playerCount: players.length
+        });
+        safeSend(p.conn, {
+          type: 'splash',
+          round: currentRound,
+          maxRounds: settings.rounds,
+          title: roundCtx.meta.title,
+          rule: roundCtx.meta.rule,
+          rushX2: roundCtx.rushX2,
+          isVip: p.isVip,
+          steps: p.steps
+        });
+      } else if (gameState === 'playing' && roundCtx) {
+        safeSend(p.conn, {
+          type: 'joined_ok',
+          player: { sessionId: p.sessionId, name: p.name, avatarId: p.avatarId, steps: p.steps },
+          isVip: p.isVip,
+          settings,
+          playerCount: players.length
+        });
+        if (roundCtx.doneSet.has(p.sessionId)) {
+          safeSend(p.conn, { type: 'locked', title: 'Ответ уже принят!', sub: 'Смотри на главный экран', steps: p.steps, isVip: p.isVip });
+        } else if (roundCtx.mobilePayload) {
+          safeSend(p.conn, { ...roundCtx.mobilePayload, isVip: p.isVip, steps: p.steps });
+        }
+      } else if (gameState === 'race') {
+        const finishTarget = settings.rounds;
+        const goingToFinale = players.some(x => x.steps >= finishTarget) || currentRound >= settings.rounds;
+        safeSend(p.conn, {
+          type: 'joined_ok',
+          player: { sessionId: p.sessionId, name: p.name, avatarId: p.avatarId, steps: p.steps },
+          isVip: p.isVip,
+          settings,
+          playerCount: players.length
+        });
+        safeSend(p.conn, {
+          type: 'race_view',
+          steps: p.steps,
+          finishTarget,
+          delta: p.lastDelta,
+          compliment: p.compliment,
+          isVip: p.isVip,
+          autoNext: settings.autoNext,
+          goingToFinale
+        });
+      } else if (gameState === 'finale') {
+        const sorted = players.slice().sort((a, b) => (b.steps - a.steps) || (b.lastDelta - a.lastDelta));
+        const place = sorted.findIndex(x => x.sessionId === p.sessionId) + 1;
+        safeSend(p.conn, {
+          type: 'joined_ok',
+          player: { sessionId: p.sessionId, name: p.name, avatarId: p.avatarId, steps: p.steps },
+          isVip: p.isVip,
+          settings,
+          playerCount: players.length
+        });
+        safeSend(p.conn, { type: 'finale_view', place: place || 1, isVip: p.isVip, steps: p.steps });
+      }
+    }
+
+    function updatePlayersStrip() {
+      const strip = document.getElementById('host-players-strip');
+      if (!strip) return;
+      strip.innerHTML = players.map(p => {
+        let cls = '';
+        if (roundCtx && roundCtx.doneSet.has(p.sessionId)) {
+          const r = roundCtx.responses.get(p.sessionId);
+          cls = (r && r.instantFail) ? 'failed' : 'answered';
+        }
+        return `
+          <div class="strip-player ${cls}">
+            ${renderAvatarHTML(p.avatarId)}
+            <span class="strip-name">${escapeHTML(p.name)}</span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    /* Таймер обратного отсчёта на главном экране */
+    function runCountdown(durationSec, onComplete) {
+      const start = performance.now();
+      const totalMs = durationSec * 1000;
+      let lastWholeSec = Math.ceil(durationSec);
+      const bar = document.getElementById('tv-timer-bar');
+      const txt = document.getElementById('tv-timer-text');
+
+      function frame(now) {
+        const elapsed = now - start;
+        const leftMs = Math.max(0, totalMs - elapsed);
+        const pct = (leftMs / totalMs) * 100;
+        bar.style.width = pct.toFixed(2) + '%';
+        txt.textContent = (leftMs / 1000).toFixed(1) + 'с';
+
+        const whole = Math.ceil(leftMs / 1000);
+        if (whole < lastWholeSec && whole > 0) {
+          lastWholeSec = whole;
+          if (whole <= 4) SoundFX.playTick(true);
+          else if (whole <= 8) SoundFX.playTick(false);
+        }
+
+        if (leftMs <= 0) {
+          onComplete();
+        } else {
+          timerRAF = requestAnimationFrame(frame);
+        }
+      }
+      timerRAF = requestAnimationFrame(frame);
+    }
+
+    function checkAllPlayersDone() {
+      if (gameState !== 'playing' || !roundCtx || roundCtx.noEarlyFinish) return;
+      const activePlayers = players.filter(p => p.online);
+      if (activePlayers.length > 0 && activePlayers.every(p => roundCtx.doneSet.has(p.sessionId))) {
+        addTimeout(() => {
+          if (gameState === 'playing') finishMiniGame();
+        }, 350);
+      }
+    }
+
+    /* Описания всех 12 мини-игр */
+    const MINI_GAMES_META = {
+      quiz: { title: 'БЫСТРЫЙ КВИЗ', rule: 'Выбери правильный ответ из 4 вариантов быстрее остальных!' },
+      true_false: { title: 'ПРАВДА ИЛИ ФЕЙК', rule: 'Реши мгновенно: реальный это факт («ВЕРЮ») или выдумка («БРЕХНЯ»)?' },
+      who_earlier: { title: 'КТО РАНЬШЕ?', rule: 'Нажми на событие, фильм или изобретение, которое появилось РАНЬШЕ!' },
+      type_first: { title: 'НАБЕРИ ПЕРВЫМ', rule: 'Без ошибок введи слово или код с экрана и нажми «ОТПРАВИТЬ»!' },
+      tap_battle: { title: 'ТАП-БАТЛ', rule: '10 секунд безумия! Барабань по гигантской кнопке быстрее всех!' },
+      find_symbol: { title: 'НАЙДИ СИМВОЛ', rule: 'Поймай нужный символ на своём телефоне 5 раз подряд! Кнопки перемешиваются!' },
+      what_changed: { title: 'ЧТО ИЗМЕНИЛОСЬ?', rule: 'Запомни 8 предметов за 4 секунды и угадай, что поменялось после вспышки!' },
+      odd_one_out: { title: 'НАЙДИ ЛИШНЕГО', rule: 'В каком цветном секторе спрятался отличающийся эмодзи?' },
+      memory_sequence: { title: 'ЗАПОМНИ ПОРЯДОК', rule: 'Запомни цепочку вспышек на экране и повтори цвета без единой ошибки!' },
+      traffic_light: { title: 'СВЕТОФОР', rule: 'Жди ЗЕЛЁНЫЙ экран! Нажмёшь на красный — фальстарт и 0 шагов!' },
+      stop_frame: { title: 'СТОП-КАДР', rule: 'Останови таймер максимально близко к цели! На полпути цифры скроются!' },
+      trap_shapes: { title: 'ЛОВУШКА', rule: 'Читай правило сверху! Жми ТОЛЬКО на нужную фигуру, не попадись в ловушку!' }
+    };
+
+    /* =================================================================== */
+    /* ЗАПУСК КОНКРЕТНОЙ МИНИ-ИГРЫ (ВСЕ 12 ИГР)                             */
+    /* =================================================================== */
+    function beginMiniGame(gameId) {
+      clearRoundTimers();
+      gameState = 'playing';
+      roundCtx.startedAt = performance.now();
+      const stage = document.getElementById('host-stage');
+
+      // 1. БЫСТРЫЙ КВИЗ
+      if (gameId === 'quiz') {
+        const idx = pickUniqueIndex('quiz', QUIZ_BANK.length);
+        const item = QUIZ_BANK[idx];
+        roundCtx.data = item;
+        const letters = ['A', 'B', 'C', 'D'];
+        stage.innerHTML = `
+          <div class="tv-question">${escapeHTML(item.q)}</div>
+          <div class="tv-options-grid">
+            ${item.opts.map((o, i) => `
+              <div class="tv-option-card opt-${i}" id="tv-opt-${i}">
+                <div class="tv-option-letter">${letters[i]}</div>
+                <div>${escapeHTML(o)}</div>
+              </div>
+            `).join('')}
+          </div>
+        `;
+        roundCtx.mobilePayload = {
+          type: 'play',
+          gameId: 'quiz',
+          options: item.opts.map((o, i) => ({ idx: i, letter: letters[i], label: o }))
+        };
+        broadcastToPlayers(roundCtx.mobilePayload);
+        runCountdown(15, finishMiniGame);
+      }
+
+      // 2. ПРАВДА ИЛИ ФЕЙК
+      else if (gameId === 'true_false') {
+        const idx = pickUniqueIndex('true_false', TRUE_FALSE_BANK.length);
+        const item = TRUE_FALSE_BANK[idx];
+        roundCtx.data = item;
+        stage.innerHTML = `
+          <div class="logo-pill" style="margin-bottom:18px;">ПРАВДА ИЛИ ВЫМЫСЕЛ?</div>
+          <div class="tv-question">«${escapeHTML(item.fact)}»</div>
+          <div class="tv-options-grid" style="max-width:680px;">
+            <div class="tv-option-card opt-2" id="tv-tf-true" style="justify-content:center;">👍 ВЕРЮ</div>
+            <div class="tv-option-card opt-1" id="tv-tf-false" style="justify-content:center;">👎 БРЕХНЯ</div>
+          </div>
+        `;
+        roundCtx.mobilePayload = { type: 'play', gameId: 'true_false' };
+        broadcastToPlayers(roundCtx.mobilePayload);
+        runCountdown(14, finishMiniGame);
+      }
+
+      // 3. КТО РАНЬШЕ?
+      else if (gameId === 'who_earlier') {
+        const idx = pickUniqueIndex('who_earlier', WHO_EARLIER_BANK.length);
+        const raw = WHO_EARLIER_BANK[idx];
+        const swap = Math.random() < 0.5;
+        const left = swap ? { title: raw.b, year: raw.yearB } : { title: raw.a, year: raw.yearA };
+        const right = swap ? { title: raw.a, year: raw.yearA } : { title: raw.b, year: raw.yearB };
+        const ans = left.year < right.year ? 0 : 1;
+        roundCtx.data = { left, right, ans };
+
+        stage.innerHTML = `
+          <div class="tv-question">ЧТО ПОЯВИЛОСЬ РАНЬШЕ?</div>
+          <div class="tv-options-grid" style="max-width:920px;">
+            <div class="tv-option-card opt-0" id="tv-ear-0" style="min-height:130px;justify-content:center;text-align:center;">
+              <div>${escapeHTML(left.title)}</div>
+            </div>
+            <div class="tv-option-card opt-3" id="tv-ear-1" style="min-height:130px;justify-content:center;text-align:center;">
+              <div>${escapeHTML(right.title)}</div>
+            </div>
+          </div>
+        `;
+        roundCtx.mobilePayload = {
+          type: 'play',
+          gameId: 'who_earlier',
+          choices: [left.title, right.title]
+        };
+        broadcastToPlayers(roundCtx.mobilePayload);
+        runCountdown(13, finishMiniGame);
+      }
+
+      // 4. НАБЕРИ ПЕРВЫМ
+      else if (gameId === 'type_first') {
+        const idx = pickUniqueIndex('type_first', TYPE_WORDS_BANK.length);
+        const word = TYPE_WORDS_BANK[idx];
+        roundCtx.data = { word };
+        stage.innerHTML = `
+          <div class="splash-cat">СКОРЕЕ ПЕЧАТАЙ НА ТЕЛЕФОНЕ:</div>
+          <div class="type-code-box">${escapeHTML(word)}</div>
+          <div style="color:var(--text-muted);font-weight:700;font-size:18px;">Регистр букв не важен — главное без опечаток!</div>
+        `;
+        roundCtx.mobilePayload = { type: 'play', gameId: 'type_first', targetLen: word.length };
+        broadcastToPlayers(roundCtx.mobilePayload);
+        runCountdown(18, finishMiniGame);
+      }
+
+      // 5. ТАП-БАТЛ
+      else if (gameId === 'tap_battle') {
+        roundCtx.noEarlyFinish = true;
+        roundCtx.data = { counts: {} };
+        players.forEach(p => { roundCtx.data.counts[p.sessionId] = 0; });
+        renderTapBattleStage();
+        roundCtx.mobilePayload = { type: 'play', gameId: 'tap_battle' };
+        broadcastToPlayers(roundCtx.mobilePayload);
+        runCountdown(10, finishMiniGame);
+      }
+
+      // 6. НАЙДИ СИМВОЛ
+      else if (gameId === 'find_symbol') {
+        const shuffled = shuffle(SYMBOLS_POOL).slice(0, 12);
+        const target = shuffled[0];
+        roundCtx.data = { target, pool: shuffled, progress: {} };
+        players.forEach(p => { roundCtx.data.progress[p.sessionId] = 0; });
+
+        stage.innerHTML = `
+          <div class="splash-cat">НАЙДИ И НАЖМИ 5 РАЗ ПОДРЯД:</div>
+          <div style="font-size:108px;margin:8px 0;filter:drop-shadow(0 8px 20px rgba(0,0,0,0.45));">${target.icon}</div>
+          <div style="font-size:32px;font-weight:900;color:${target.color};margin-bottom:14px;">${target.label}</div>
+          <div id="sym-live-progress" style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center;"></div>
+        `;
+        updateFindSymbolProgress();
+        roundCtx.mobilePayload = {
+          type: 'play',
+          gameId: 'find_symbol',
+          targetIcon: target.icon,
+          icons: shuffled.map(s => s.icon)
+        };
+        broadcastToPlayers(roundCtx.mobilePayload);
+        runCountdown(16, finishMiniGame);
+      }
+
+      // 7. ЧТО ИЗМЕНИЛОСЬ?
+      else if (gameId === 'what_changed') {
+        const picked = shuffle(SCENE_OBJECTS).slice(0, 9);
+        const beforeItems = picked.slice(0, 8).map(obj => {
+          const bg = SCENE_BG_COLORS[Math.floor(Math.random() * SCENE_BG_COLORS.length)];
+          return { icon: obj.icon, name: obj.name, bg };
+        });
+        const extraObj = picked[8];
+        const targetSlot = Math.floor(Math.random() * 8);
+        const orig = beforeItems[targetSlot];
+
+        // 3 вида изменений: replace | vanish | recolor
+        const modes = ['replace', 'vanish', 'recolor'];
+        const mode = modes[Math.floor(Math.random() * modes.length)];
+        const afterItems = beforeItems.map(it => ({ ...it }));
+        let correctText = '';
+
+        if (mode === 'replace') {
+          afterItems[targetSlot] = { icon: extraObj.icon, name: extraObj.name, bg: orig.bg };
+          correctText = `${orig.icon} ${orig.name} → ${extraObj.icon} ${extraObj.name}`;
+        } else if (mode === 'vanish') {
+          afterItems[targetSlot] = { vanished: true, icon: '', name: '', bg: orig.bg };
+          correctText = `Исчез предмет: ${orig.icon} ${orig.name}`;
+        } else {
+          const otherBgs = SCENE_BG_COLORS.filter(b => b.name !== orig.bg.name);
+          const newBg = otherBgs[Math.floor(Math.random() * otherBgs.length)];
+          afterItems[targetSlot] = { icon: orig.icon, name: orig.name, bg: newBg };
+          correctText = `${orig.icon} ${orig.name}: цвет стал ${newBg.name}`;
+        }
+
+        // Генерируем 3 правдоподобных ложных варианта из других предметов сцены
+        const otherSlots = shuffle([0,1,2,3,4,5,6,7].filter(i => i !== targetSlot));
+        const decoys = [
+          `Исчез предмет: ${beforeItems[otherSlots[0]].icon} ${beforeItems[otherSlots[0]].name}`,
+          `${beforeItems[otherSlots[1]].icon} ${beforeItems[otherSlots[1]].name} поменял цвет`,
+          `Заменили предмет: ${beforeItems[otherSlots[2]].icon} ${beforeItems[otherSlots[2]].name}`
+        ];
+        const allOpts = shuffle([
+          { text: correctText, isCorrect: true },
+          ...decoys.map(t => ({ text: t, isCorrect: false }))
+        ]);
+        const ansIdx = allOpts.findIndex(o => o.isCorrect);
+
+        roundCtx.data = { beforeItems, afterItems, allOpts, ansIdx, correctText, phase: 'memorize' };
+
+        const renderSceneGrid = items => `
+          <div class="scene-grid-4x2">
+            ${items.map(it => it.vanished
+              ? `<div class="scene-item-card empty-vanished"></div>`
+              : `<div class="scene-item-card" style="background:${it.bg.css}">
+                   <div>${it.icon}</div>
+                   <div class="scene-item-label">${it.name}</div>
+                 </div>`
+            ).join('')}
+          </div>
+        `;
+
+        stage.innerHTML = `
+          <div class="splash-cat" style="margin-bottom:14px;">ЗАПОМИНАЙ ВСЕ 8 ПРЕДМЕТОВ И ИХ ЦВЕТА! (4 СЕК)</div>
+          ${renderSceneGrid(beforeItems)}
+        `;
+        roundCtx.mobilePayload = {
+          type: 'wait_screen',
+          icon: '👀',
+          title: 'Смотри на экран!',
+          sub: 'Запоминай предметы и цвета карточек...'
+        };
+        broadcastToPlayers(roundCtx.mobilePayload);
+        document.getElementById('tv-timer-text').textContent = '4.0с';
+
+        // Через 4 сек — вспышка 0.5 сек, затем вопросы
+        addTimeout(() => {
+          stage.insertAdjacentHTML('beforeend', `<div class="flash-curtain">✨ ВСПЫШКА! ✨</div>`);
+          SoundFX.playTick(true);
+          addTimeout(() => {
+            roundCtx.startedAt = performance.now();
+            roundCtx.data.phase = 'guess';
+            stage.innerHTML = `
+              <div class="splash-cat" style="margin-bottom:14px;">ЧТО ИЗМЕНИЛОСЬ НА ЭКРАНЕ?</div>
+              ${renderSceneGrid(afterItems)}
+            `;
+            const letters = ['A', 'B', 'C', 'D'];
+            roundCtx.mobilePayload = {
+              type: 'play',
+              gameId: 'quiz',
+              options: allOpts.map((o, i) => ({ idx: i, letter: letters[i], label: o.text }))
+            };
+            broadcastToPlayers(roundCtx.mobilePayload);
+            runCountdown(13, finishMiniGame);
+          }, 500);
+        }, 4000);
+      }
+
+      // 8. НАЙДИ ЛИШНЕГО
+      else if (gameId === 'odd_one_out') {
+        const idx = pickUniqueIndex('odd_one_out', ODD_PAIRS_BANK.length);
+        const [mainEmoji, oddEmoji] = ODD_PAIRS_BANK[idx];
+        const ansSector = Math.floor(Math.random() * 4);
+        const ansCellInSector = Math.floor(Math.random() * 9);
+        roundCtx.data = { mainEmoji, oddEmoji, ansSector, ansCellInSector };
+
+        let sectorsHTML = '';
+        for (let s = 0; s < 4; s++) {
+          let cells = '';
+          for (let c = 0; c < 9; c++) {
+            const isOdd = (s === ansSector && c === ansCellInSector);
+            cells += `<div class="odd-cell" id="odd-${s}-${c}">${isOdd ? oddEmoji : mainEmoji}</div>`;
+          }
+          sectorsHTML += `<div class="sector-quad sector-${s}">${cells}</div>`;
+        }
+        stage.innerHTML = `
+          <div class="splash-cat" style="margin-bottom:10px;">В КАКОМ ЦВЕТНОМ СЕКТОРЕ СПРЯТАЛСЯ ЛИШНИЙ ЭМОДЗИ?</div>
+          <div class="sectors-board">${sectorsHTML}</div>
+        `;
+        roundCtx.mobilePayload = { type: 'play', gameId: 'odd_one_out' };
+        broadcastToPlayers(roundCtx.mobilePayload);
+        runCountdown(12, finishMiniGame);
+      }
+
+      // 9. ЗАПОМНИ ПОРЯДОК
+      else if (gameId === 'memory_sequence') {
+        const seqLen = currentRound >= 5 ? 5 : 4;
+        const seq = [];
+        for (let i = 0; i < seqLen; i++) {
+          seq.push(Math.floor(Math.random() * 4));
+        }
+        roundCtx.data = { seq, accepting: false };
+
+        stage.innerHTML = `
+          <div class="splash-cat" id="simon-tv-status" style="margin-bottom:18px;">СМОТРИ И ЗАПОМИНАЙ ПОРЯДОК (${seqLen} ВСПЫШКИ)...</div>
+          <div class="simon-pads-tv">
+            ${FOUR_COLORS.map(col => `
+              <div class="simon-pad" id="simon-pad-${col.id}" style="background:${col.hex};color:${col.hex};">
+                <span style="color:#fff;">${col.name}</span>
+              </div>
+            `).join('')}
+          </div>
+        `;
+        roundCtx.mobilePayload = {
+          type: 'wait_screen',
+          icon: '🧠',
+          title: 'Запоминай цвета!',
+          sub: 'Скоро откроются кнопки для повтора...'
+        };
+        broadcastToPlayers(roundCtx.mobilePayload);
+
+        // Поочерёдно мигаем цветами
+        seq.forEach((colIdx, step) => {
+          addTimeout(() => {
+            const pad = document.getElementById(`simon-pad-${colIdx}`);
+            if (pad) pad.classList.add('lit');
+            SoundFX.playColorTone(colIdx);
+            addTimeout(() => {
+              if (pad) pad.classList.remove('lit');
+            }, 520);
+          }, 600 + step * 820);
+        });
+
+        // Открываем ввод на телефонах
+        addTimeout(() => {
+          roundCtx.data.accepting = true;
+          roundCtx.startedAt = performance.now();
+          const st = document.getElementById('simon-tv-status');
+          if (st) st.textContent = 'ПОВТОРИ ПОРЯДОК НА ТЕЛЕФОНЕ!';
+          roundCtx.mobilePayload = {
+            type: 'play',
+            gameId: 'memory_sequence',
+            seqLen
+          };
+          broadcastToPlayers(roundCtx.mobilePayload);
+          runCountdown(12, finishMiniGame);
+        }, 700 + seq.length * 820);
+      }
+
+      // 10. СВЕТОФОР (ЗЕЛЁНЫЙ СВЕТ)
+      else if (gameId === 'traffic_light') {
+        const waitMs = Math.floor(2000 + Math.random() * 4000); // 2..6 сек
+        roundCtx.data = { isGreen: false, greenAt: 0 };
+
+        stage.innerHTML = `
+          <div class="traffic-stage traffic-red" id="tv-traffic-box">
+            <div style="font-size:72px;margin-bottom:10px;">🛑</div>
+            <div style="font-size:clamp(34px,5vw,60px);font-weight:900;">КРАСНЫЙ — НЕ ЖМИ!</div>
+            <div style="font-size:20px;opacity:0.88;margin-top:8px;">Жди зелёной вспышки...</div>
+          </div>
+        `;
+        roundCtx.mobilePayload = { type: 'play', gameId: 'traffic_light', phase: 'red' };
+        broadcastToPlayers(roundCtx.mobilePayload);
+        document.getElementById('tv-timer-text').textContent = 'ЖДИ...';
+
+        addTimeout(() => {
+          roundCtx.data.isGreen = true;
+          roundCtx.data.greenAt = performance.now();
+          SoundFX.playGreenLight();
+          const box = document.getElementById('tv-traffic-box');
+          if (box) {
+            box.className = 'traffic-stage traffic-green';
+            box.innerHTML = `
+              <div style="font-size:76px;margin-bottom:10px;">🟢</div>
+              <div style="font-size:clamp(42px,6vw,74px);font-weight:900;">ЖМИ СЕЙЧАС!</div>
+            `;
+          }
+          roundCtx.mobilePayload = { type: 'play', gameId: 'traffic_light', phase: 'green' };
+          players.forEach(p => {
+            if (p.online && p.conn && !roundCtx.doneSet.has(p.sessionId)) {
+              safeSend(p.conn, { type: 'traffic_green' });
+            }
+          });
+          checkAllPlayersDone();
+          runCountdown(4.0, finishMiniGame);
+        }, waitMs);
+      }
+
+      // 11. СТОП-КАДР
+      else if (gameId === 'stop_frame') {
+        const targets = [4.50, 5.00, 5.50, 6.00];
+        const targetSec = targets[Math.floor(Math.random() * targets.length)];
+        const hideAfterSec = Number((targetSec / 2).toFixed(2)); // например, 5.00 -> скрывается после 2.50 сек
+        const maxDuration = targetSec + 2.8;
+        roundCtx.data = { targetSec, hideAfterSec };
+
+        stage.innerHTML = `
+          <div class="splash-cat">НАЖМИ «СТОП» РОВНО НА ОТМЕТКЕ:</div>
+          <div style="font-size:clamp(30px,4vw,46px);font-weight:900;color:var(--accent-cyan);">ЦЕЛЬ: ${targetSec.toFixed(2)} СЕК</div>
+          <div class="stopwatch-face" id="tv-stopwatch">0.00</div>
+          <div style="color:var(--text-muted);font-weight:700;" id="tv-sw-hint">После ${hideAfterSec.toFixed(2)} сек секундомер скроется!</div>
+        `;
+
+        roundCtx.startedAt = performance.now();
+        roundCtx.mobilePayload = {
+          type: 'play',
+          gameId: 'stop_frame',
+          targetSec,
+          hideAfterSec
+        };
+        broadcastToPlayers(roundCtx.mobilePayload);
+
+        // Обновление секундомера на ТВ
+        const swInterval = addInterval(() => {
+          const el = document.getElementById('tv-stopwatch');
+          if (!el) return;
+          const sec = (performance.now() - roundCtx.startedAt) / 1000;
+          if (sec < hideAfterSec) {
+            el.textContent = sec.toFixed(2);
+          } else {
+            el.classList.add('blind');
+            el.textContent = '?.??';
+            const h = document.getElementById('tv-sw-hint');
+            if (h) h.textContent = 'Считай в уме и жми СТОП на телефоне!';
+          }
+        }, 35);
+        void swInterval;
+        runCountdown(maxDuration, finishMiniGame);
+      }
+
+      // 12. ЛОВУШКА
+      else if (gameId === 'trap_shapes') {
+        const targetCol = FOUR_COLORS[Math.floor(Math.random() * FOUR_COLORS.length)];
+        const targetShape = TRAP_SHAPES[Math.floor(Math.random() * TRAP_SHAPES.length)];
+        const adj = targetShape.gender === 'F' ? targetCol.adjF : targetCol.adjM;
+        const ruleText = `ЖМИ ТОЛЬКО НА ${adj} ${targetShape.acc}!`;
+
+        // Генерируем последовательность из 9 фигур по 1.2 сек, цель гарантированно на шаге 2..6 и ещё раз ближе к концу
+        const totalSlots = 9;
+        const hitSlot1 = 2 + Math.floor(Math.random() * 4); // 2, 3, 4 или 5
+        const hitSlot2 = 7;
+        const frames = [];
+
+        for (let i = 0; i < totalSlots; i++) {
+          if (i === hitSlot1 || i === hitSlot2) {
+            frames.push({ col: targetCol, shape: targetShape, isTarget: true });
+          } else {
+            let c, sh;
+            do {
+              c = FOUR_COLORS[Math.floor(Math.random() * FOUR_COLORS.length)];
+              sh = TRAP_SHAPES[Math.floor(Math.random() * TRAP_SHAPES.length)];
+            } while (c.id === targetCol.id && sh.id === targetShape.id);
+            frames.push({ col: c, shape: sh, isTarget: false });
+          }
+        }
+
+        roundCtx.data = { ruleText, targetCol, targetShape, frames, currentFrame: null, frameShownAt: 0 };
+
+        stage.innerHTML = `
+          <div class="trap-rule-banner">${ruleText}</div>
+          <div id="trap-shape-holder" style="min-height:220px;display:flex;align-items:center;justify-content:center;"></div>
+        `;
+        roundCtx.mobilePayload = {
+          type: 'play',
+          gameId: 'trap_shapes',
+          ruleText
+        };
+        broadcastToPlayers(roundCtx.mobilePayload);
+
+        const showSlot = idx => {
+          if (gameState !== 'playing' || idx >= frames.length) return;
+          const fr = frames[idx];
+          roundCtx.data.currentFrame = fr;
+          roundCtx.data.frameShownAt = performance.now();
+          const holder = document.getElementById('trap-shape-holder');
+          if (holder) {
+            holder.innerHTML = `<div class="trap-shape-box">${fr.shape.svg(fr.col.hex)}</div>`;
+          }
+          SoundFX.playTick(fr.isTarget);
+        };
+
+        showSlot(0);
+        for (let i = 1; i < frames.length; i++) {
+          addTimeout(() => showSlot(i), i * 1200);
+        }
+        runCountdown(frames.length * 1.2, finishMiniGame);
+      }
+    }
+
+    function renderTapBattleStage() {
+      const stage = document.getElementById('host-stage');
+      if (!stage || !roundCtx || roundCtx.gameId !== 'tap_battle') return;
+      const counts = roundCtx.data.counts;
+      const maxVal = Math.max(25, ...Object.values(counts));
+      stage.innerHTML = `
+        <div class="splash-cat">КТО НАТАПАЕТ БОЛЬШЕ ЗА 10 СЕКУНД?!</div>
+        <div class="tap-bars-stage">
+          ${players.map(p => {
+            const c = counts[p.sessionId] || 0;
+            const hPct = Math.min(100, Math.max(8, (c / maxVal) * 100));
+            return `
+              <div class="tap-col">
+                <div class="tap-score-num">${c}</div>
+                <div class="tap-bar-track">
+                  <div class="tap-bar-fill" style="height:${hPct}%"></div>
+                </div>
+                <div style="margin-top:8px;">${renderAvatarHTML(p.avatarId)}</div>
+                <div class="tap-col-name">${escapeHTML(p.name)}</div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    function updateFindSymbolProgress() {
+      const box = document.getElementById('sym-live-progress');
+      if (!box || !roundCtx) return;
+      box.innerHTML = players.map(p => {
+        const pr = roundCtx.data.progress[p.sessionId] || 0;
+        return `<div class="setting-pill ${pr >= 5 ? 'highlight' : ''}">${escapeHTML(p.name)}: ${pr} / 5</div>`;
+      }).join('');
+    }
+
+    /* =================================================================== */
+    /* ОБРАБОТКА ДЕЙСТВИЙ С ТЕЛЕФОНОВ ВО ВРЕМЯ РАУНДА                      */
+    /* =================================================================== */
+    function handleGameAction(player, msg) {
+      const sid = player.sessionId;
+      const gid = roundCtx.gameId;
+      const now = performance.now();
+
+      // ТАП-БАТЛ — принимает множество нажатий до конца таймера
+      if (gid === 'tap_battle') {
+        const newCount = Math.max(roundCtx.data.counts[sid] || 0, Number(msg.count) || 0);
+        roundCtx.data.counts[sid] = newCount;
+        roundCtx.responses.set(sid, { ok: newCount > 0, count: newCount, timeMs: now - roundCtx.startedAt });
+        renderTapBattleStage();
+        return;
+      }
+
+      // Если игрок уже зафиксировал ответ в этом раунде — игнорируем повтор
+      if (roundCtx.doneSet.has(sid)) return;
+
+      // 1. КВИЗ и 7. ЧТО ИЗМЕНИЛОСЬ (фаза выбора из 4 вариантов)
+      if (gid === 'quiz' || gid === 'what_changed') {
+        if (gid === 'what_changed' && roundCtx.data.phase !== 'guess') return;
+        const ans = gid === 'quiz' ? roundCtx.data.ans : roundCtx.data.ansIdx;
+        const ok = Number(msg.choice) === ans;
+        const timeMs = now - roundCtx.startedAt;
+        roundCtx.responses.set(sid, { ok, timeMs });
+        roundCtx.doneSet.add(sid);
+        safeSend(player.conn, { type: 'locked', title: 'Ответ принят!', sub: 'Ждём остальных игроков...' });
+      }
+
+      // 2. ПРАВДА ИЛИ ФЕЙК
+      else if (gid === 'true_false') {
+        const ok = Boolean(msg.believe) === roundCtx.data.isTrue;
+        const timeMs = now - roundCtx.startedAt;
+        roundCtx.responses.set(sid, { ok, timeMs });
+        roundCtx.doneSet.add(sid);
+        safeSend(player.conn, { type: 'locked', title: 'Ставка сделана!', sub: 'Скоро узнаем правду...' });
+      }
+
+      // 3. КТО РАНЬШЕ?
+      else if (gid === 'who_earlier') {
+        const ok = Number(msg.choice) === roundCtx.data.ans;
+        const timeMs = now - roundCtx.startedAt;
+        roundCtx.responses.set(sid, { ok, timeMs });
+        roundCtx.doneSet.add(sid);
+        safeSend(player.conn, { type: 'locked', title: 'Выбор принят!', sub: 'Проверяем летописи...' });
+      }
+
+      // 4. НАБЕРИ ПЕРВЫМ
+      else if (gid === 'type_first') {
+        const typed = normalizeWord(msg.text);
+        const target = normalizeWord(roundCtx.data.word);
+        if (typed === target) {
+          const timeMs = now - roundCtx.startedAt;
+          roundCtx.responses.set(sid, { ok: true, timeMs });
+          roundCtx.doneSet.add(sid);
+          SoundFX.playCorrect();
+          safeSend(player.conn, { type: 'locked', icon: '⚡', title: 'ТОЧНО!', sub: `Отправлено за ${(timeMs / 1000).toFixed(2)}с` });
+        } else {
+          safeSend(player.conn, { type: 'type_wrong' });
+          return; // Даём исправить опечатку!
+        }
+      }
+
+      // 6. НАЙДИ СИМВОЛ (промежуточный прогресс + финиш 5/5)
+      else if (gid === 'find_symbol') {
+        const pr = Math.min(5, Math.max(0, Number(msg.progress) || 0));
+        roundCtx.data.progress[sid] = pr;
+        updateFindSymbolProgress();
+        if (pr >= 5) {
+          const timeMs = now - roundCtx.startedAt;
+          roundCtx.responses.set(sid, { ok: true, timeMs });
+          roundCtx.doneSet.add(sid);
+          SoundFX.playCorrect();
+          safeSend(player.conn, { type: 'locked', icon: '🌟', title: '5 из 5 СОБРАНО!', sub: `Время: ${(timeMs / 1000).toFixed(2)}с` });
+        } else {
+          return;
+        }
+      }
+
+      // 8. НАЙДИ ЛИШНЕГО
+      else if (gid === 'odd_one_out') {
+        const ok = Number(msg.sector) === roundCtx.data.ansSector;
+        const timeMs = now - roundCtx.startedAt;
+        roundCtx.responses.set(sid, { ok, timeMs });
+        roundCtx.doneSet.add(sid);
+        safeSend(player.conn, { type: 'locked', title: 'Сектор выбран!', sub: 'Смотрим, кто самый зоркий...' });
+      }
+
+      // 9. ЗАПОМНИ ПОРЯДОК
+      else if (gid === 'memory_sequence') {
+        if (!roundCtx.data.accepting) return;
+        const userSeq = Array.isArray(msg.seq) ? msg.seq : [];
+        const target = roundCtx.data.seq;
+        // Проверяем текущий шаг
+        const idx = userSeq.length - 1;
+        if (idx < 0) return;
+        if (userSeq[idx] !== target[idx]) {
+          roundCtx.responses.set(sid, { ok: false, instantFail: true, timeMs: 999999 });
+          roundCtx.doneSet.add(sid);
+          SoundFX.playWrong();
+          safeSend(player.conn, { type: 'locked', icon: '💥', title: 'Ошибка в цепочке!', sub: 'В следующий раз получится!' });
+        } else if (userSeq.length === target.length) {
+          const timeMs = now - roundCtx.startedAt;
+          roundCtx.responses.set(sid, { ok: true, timeMs });
+          roundCtx.doneSet.add(sid);
+          SoundFX.playCorrect();
+          safeSend(player.conn, { type: 'locked', icon: '🎵', title: 'Идеальная память!', sub: `Повторил за ${(timeMs / 1000).toFixed(2)}с` });
+        } else {
+          return; // продолжаем ввод цепочки
+        }
+      }
+
+      // 10. СВЕТОФОР
+      else if (gid === 'traffic_light') {
+        if (!roundCtx.data.isGreen) {
+          roundCtx.responses.set(sid, { ok: false, instantFail: true, timeMs: 999999 });
+          roundCtx.doneSet.add(sid);
+          SoundFX.playFalseStart();
+          safeSend(player.conn, { type: 'locked', icon: '🚫', title: 'ФАЛЬСТАРТ!', sub: 'Нажал раньше зелёного света — 0 шагов' });
+        } else {
+          const reactMs = Math.max(10, Math.round(now - roundCtx.data.greenAt));
+          roundCtx.responses.set(sid, { ok: true, timeMs: reactMs });
+          roundCtx.doneSet.add(sid);
+          SoundFX.playCorrect();
+          safeSend(player.conn, { type: 'locked', icon: '🟢', title: `${reactMs} мс!`, sub: 'Молниеносная реакция!' });
+        }
+      }
+
+      // 11. СТОП-КАДР
+      else if (gid === 'stop_frame') {
+        const stoppedSec = Math.max(0.05, Number(msg.elapsedSec) || ((now - roundCtx.startedAt) / 1000));
+        const errSec = Math.abs(stoppedSec - roundCtx.data.targetSec);
+        // Погрешность до 2.20 сек считается зачётом, мгновенный ранний клик — промах
+        const ok = errSec <= 2.20;
+        roundCtx.responses.set(sid, { ok, errSec, stoppedSec, timeMs: errSec * 1000 });
+        roundCtx.doneSet.add(sid);
+        safeSend(player.conn, {
+          type: 'locked',
+          icon: ok ? '⏱️' : '😅',
+          title: `Твой стоп: ${stoppedSec.toFixed(2)}с`,
+          sub: `Цель: ${roundCtx.data.targetSec.toFixed(2)}с (разница ${errSec.toFixed(2)}с)`
+        });
+      }
+
+      // 12. ЛОВУШКА
+      else if (gid === 'trap_shapes') {
+        const fr = roundCtx.data.currentFrame;
+        if (fr && fr.isTarget) {
+          const reactMs = Math.max(10, Math.round(now - roundCtx.data.frameShownAt));
+          roundCtx.responses.set(sid, { ok: true, timeMs: reactMs });
+          roundCtx.doneSet.add(sid);
+          SoundFX.playCorrect();
+          safeSend(player.conn, { type: 'locked', icon: '🎯', title: `ПОПАЛ! (${reactMs} мс)`, sub: 'Не попался в ловушку!' });
+        } else {
+          roundCtx.responses.set(sid, { ok: false, instantFail: true, timeMs: 999999 });
+          roundCtx.doneSet.add(sid);
+          SoundFX.playFalseStart();
+          safeSend(player.conn, { type: 'locked', icon: '🪤', title: 'ЛОВУШКА!', sub: 'Это была не та фигура — 0 шагов' });
+        }
+      }
+
+      updatePlayersStrip();
+      checkAllPlayersDone();
+    }
+
+    /* =================================================================== */
+    /* ПОДСЧЁТ ИТОГОВ РАУНДА, ПОКАЗ ОТВЕТА (2.8 СЕК) И ШКАЛЫ ПРОГРЕССА     */
+    /* =================================================================== */
+    function finishMiniGame() {
+      if (gameState !== 'playing' || !roundCtx) return;
+      clearRoundTimers();
+      gameState = 'reveal';
+
+      const gid = roundCtx.gameId;
+      const mult = roundCtx.rushX2 ? 2 : 1;
+
+      // Сортируем справившихся игроков
+      let winners = [];
+      players.forEach(p => {
+        const r = roundCtx.responses.get(p.sessionId);
+        if (r && r.ok) {
+          winners.push({ player: p, ...r });
+        }
+      });
+
+      if (gid === 'tap_battle') {
+        winners.sort((a, b) => (b.count - a.count) || (a.timeMs - b.timeMs));
+      } else {
+        winners.sort((a, b) => a.timeMs - b.timeMs);
+      }
+
+      // Начисляем шаги: 1 место = +3, 2-3 места = +2, остальные справившиеся = +1, ошибка/не успел = 0
+      players.forEach(p => {
+        p.lastDelta = 0;
+        p.compliment = '';
+      });
+
+      winners.forEach((w, idx) => {
+        let baseSteps = 1;
+        if (idx === 0) baseSteps = 3;
+        else if (idx === 1 || idx === 2) baseSteps = 2;
+        const gain = baseSteps * mult;
+        w.player.lastDelta = gain;
+        w.player.steps += gain;
+        w.rank = idx + 1;
+        w.gain = gain;
+      });
+
+      // Подбор ярких плашек-комплиментов для гоночной шкалы
+      const maxStepsNow = Math.max(1, ...players.map(p => p.steps));
+      players.forEach(p => {
+        const winEntry = winners.find(w => w.player.sessionId === p.sessionId);
+        if (winEntry && winEntry.rank === 1) {
+          if (gid === 'stop_frame') p.compliment = 'Снайпер тайминга!';
+          else if (gid === 'traffic_light' || gid === 'trap_shapes') p.compliment = 'Железные нервы!';
+          else if (gid === 'what_changed' || gid === 'odd_one_out' || gid === 'memory_sequence') p.compliment = 'Орлиный фокус!';
+          else p.compliment = 'Самый быстрый!';
+        } else if (p.lastDelta > 0 && maxStepsNow - p.steps > 0 && maxStepsNow - p.steps <= 2) {
+          p.compliment = 'В шаге от лидерства!';
+        } else if (winEntry && (winEntry.rank === 2 || winEntry.rank === 3)) {
+          p.compliment = gid === 'stop_frame' ? 'Точный глазомер!' : 'Мощный рывок!';
+        } else if (p.lastDelta > 0) {
+          p.compliment = 'Точно в цель!';
+        } else {
+          p.compliment = 'Копит силы!';
+        }
+      });
+
+      // Формируем текст правильного ответа для экрана Reveal
+      let ansHeadline = '';
+      let ansSub = '';
+      if (gid === 'quiz') {
+        const letters = ['A', 'B', 'C', 'D'];
+        ansHeadline = `${letters[roundCtx.data.ans]}: ${roundCtx.data.opts[roundCtx.data.ans]}`;
+      } else if (gid === 'true_false') {
+        ansHeadline = roundCtx.data.isTrue ? '👍 ЭТО ЧИСТАЯ ПРАВДА!' : '👎 ЭТО БРЕХНЯ!';
+        ansSub = roundCtx.data.note;
+      } else if (gid === 'who_earlier') {
+        const d = roundCtx.data;
+        const winOpt = d.ans === 0 ? d.left : d.right;
+        ansHeadline = `Раньше: ${winOpt.title} (${winOpt.year} г.)`;
+        ansSub = `${d.left.title} — ${d.left.year} г.  |  ${d.right.title} — ${d.right.year} г.`;
+      } else if (gid === 'type_first') {
+        ansHeadline = `Код раунда: ${roundCtx.data.word}`;
+      } else if (gid === 'tap_battle') {
+        ansHeadline = winners[0] ? `Рекорд раунда: ${winners[0].count} тапов!` : 'Никто не нажал кнопку!';
+      } else if (gid === 'find_symbol') {
+        ansHeadline = `Цель: ${roundCtx.data.target.icon} ${roundCtx.data.target.label}`;
+      } else if (gid === 'what_changed') {
+        ansHeadline = roundCtx.data.correctText;
+      } else if (gid === 'odd_one_out') {
+        const col = FOUR_COLORS[roundCtx.data.ansSector];
+        ansHeadline = `Лишний ${roundCtx.data.oddEmoji} был в секторе: ${col.name}!`;
+      } else if (gid === 'memory_sequence') {
+        ansHeadline = roundCtx.data.seq.map(i => FOUR_COLORS[i].name).join(' → ');
+      } else if (gid === 'traffic_light') {
+        ansHeadline = winners[0] ? `Лучшая реакция: ${winners[0].timeMs} мс!` : 'Никто не поймал зелёный!';
+      } else if (gid === 'stop_frame') {
+        ansHeadline = `Цель была: ${roundCtx.data.targetSec.toFixed(2)} сек`;
+        if (winners[0]) ansSub = `Лучший стоп: ${winners[0].stoppedSec.toFixed(2)}с (погрешность ${winners[0].errSec.toFixed(2)}с)`;
+      } else if (gid === 'trap_shapes') {
+        ansHeadline = roundCtx.data.ruleText;
+      }
+
+      const medals = ['🥇', '🥈', '🥉'];
+      const top3HTML = winners.slice(0, 3).map((w, i) => {
+        let metric = `${(w.timeMs / 1000).toFixed(2)}с`;
+        if (gid === 'tap_battle') metric = `${w.count} тап.`;
+        else if (gid === 'traffic_light' || gid === 'trap_shapes') metric = `${Math.round(w.timeMs)} мс`;
+        else if (gid === 'stop_frame') metric = `±${w.errSec.toFixed(2)}с`;
+        return `
+          <div class="top3-chip">
+            <span class="top3-medal">${medals[i]}</span>
+            ${renderAvatarHTML(w.player.avatarId)}
+            <div style="text-align:left;">
+              <div style="font-weight:900;font-size:17px;">${escapeHTML(w.player.name)}</div>
+              <div style="font-size:13px;color:var(--accent-gold);font-weight:800;">+${w.gain} шаг. (${metric})</div>
+            </div>
+          </div>
+        `;
+      }).join('') || `<div style="color:var(--text-muted);font-weight:700;font-size:18px;">В этом раунде никто не набрал шагов!</div>`;
+
+      document.getElementById('host-stage').innerHTML = `
+        <div class="reveal-card">
+          <div class="reveal-answer-box">
+            <div class="reveal-label">Результат раунда</div>
+            <div class="reveal-main-text">${escapeHTML(ansHeadline)}</div>
+            ${ansSub ? `<div class="reveal-sub-text">${escapeHTML(ansSub)}</div>` : ''}
+          </div>
+          <div style="font-size:15px;font-weight:800;text-transform:uppercase;color:var(--text-muted);margin-bottom:12px;">Топ-3 раунда</div>
+          <div class="top3-row">${top3HTML}</div>
+        </div>
+      `;
+
+      if (winners.length > 0) SoundFX.playCorrect();
+      else SoundFX.playWrong();
+
+      // Уведомляем телефоны об их результате за раунд
+      players.forEach(p => {
+        if (p.online && p.conn) {
+          safeSend(p.conn, {
+            type: 'round_result',
+            delta: p.lastDelta,
+            steps: p.steps,
+            compliment: p.compliment,
+            isVip: p.isVip
+          });
+        }
+      });
+
+      addTimeout(() => {
+        showRaceTrackScreen();
+      }, 2800);
+    }
+
+    /* =================================================================== */
+    /* ГОНОЧНАЯ ШКАЛА ПРОГРЕССА В КОНЦЕ КАЖДОГО РАУНДА                     */
+    /* =================================================================== */
+    function showRaceTrackScreen() {
+      clearRoundTimers();
+      gameState = 'race';
+      showHostScreen('screen-host-race');
+
+      const finishTarget = settings.rounds; // Длина трассы соответствует выбранному числу раундов (10, 15 или 20)
+      document.getElementById('race-x2-badge').style.display = (roundCtx && roundCtx.rushX2) ? 'inline-block' : 'none';
+
+      const board = document.getElementById('race-lanes-container');
+      // Сначала рисуем дорожки на предыдущей позиции (steps - lastDelta), чтобы иконки плавно пролетели вперёд!
+      let ticksHTML = '';
+      for (let t = 0; t <= finishTarget; t++) {
+        ticksHTML += `<div class="lane-tick"></div>`;
+      }
+
+      board.innerHTML = players.map(p => {
+        const prevSteps = Math.max(0, p.steps - p.lastDelta);
+        const prevPct = Math.min(100, (prevSteps / finishTarget) * 100);
+        const deltaClass = p.lastDelta >= 3 ? 'delta-top' : (p.lastDelta > 0 ? 'delta-pos' : 'delta-zero');
+        const deltaText = p.lastDelta > 0 ? `↑ +${p.lastDelta}` : '0';
+        const compMuted = p.lastDelta === 0 ? 'muted' : '';
+
+        return `
+          <div class="race-lane">
+            <div class="lane-player-info">
+              <div>
+                <div class="lane-name">${escapeHTML(p.name)}</div>
+                <div class="lane-score-num">${p.steps} / ${finishTarget} шаг.</div>
+              </div>
+            </div>
+            <div class="lane-track">
+              <div class="lane-ticks">${ticksHTML}</div>
+              <div class="lane-fill-bar" id="fill-${p.sessionId}" style="width:${prevPct}%"></div>
+              <div class="lane-runner" id="runner-${p.sessionId}" style="left:calc(${prevPct}% * 0.92 + 4%)">
+                ${renderAvatarHTML(p.avatarId)}
+                <div class="lane-delta-badge ${deltaClass}">${deltaText}</div>
+              </div>
+              <div class="lane-finish-flag">🏁</div>
+            </div>
+            <div class="lane-compliment ${compMuted}">${escapeHTML(p.compliment)}</div>
+          </div>
+        `;
+      }).join('');
+
+      // Анимируем прыжок и полёт иконок вперёд
+      addTimeout(() => {
+        let maxGain = 0;
+        players.forEach(p => {
+          const newPct = Math.min(100, (p.steps / finishTarget) * 100);
+          const fill = document.getElementById(`fill-${p.sessionId}`);
+          const runner = document.getElementById(`runner-${p.sessionId}`);
+          if (fill) fill.style.width = `${newPct}%`;
+          if (runner) {
+            runner.style.left = `calc(${newPct}% * 0.92 + 4%)`;
+            if (p.lastDelta > 0) runner.classList.add('jumping');
+          }
+          if (p.lastDelta > maxGain) maxGain = p.lastDelta;
+        });
+        if (maxGain > 0) SoundFX.playStepJump(maxGain);
+      }, 260);
+
+      const someoneFinished = players.some(p => p.steps >= finishTarget);
+      const allRoundsDone = currentRound >= settings.rounds;
+      const goingToFinale = someoneFinished || allRoundsDone;
+
+      players.forEach(p => {
+        if (p.online && p.conn) {
+          safeSend(p.conn, {
+            type: 'race_view',
+            steps: p.steps,
+            finishTarget,
+            delta: p.lastDelta,
+            compliment: p.compliment,
+            isVip: p.isVip,
+            autoNext: settings.autoNext,
+            goingToFinale
+          });
+        }
+      });
+
+      const hintEl = document.getElementById('race-next-hint');
+      if (settings.autoNext) {
+        let secLeft = 8;
+        hintEl.textContent = goingToFinale
+          ? `Финал через ${secLeft}с...`
+          : `Следующий раунд через ${secLeft}с...`;
+        addInterval(() => {
+          secLeft--;
+          if (secLeft > 0) {
+            hintEl.textContent = goingToFinale
+              ? `Финал через ${secLeft}с...`
+              : `Следующий раунд через ${secLeft}с...`;
+          } else {
+            advanceAfterRace();
+          }
+        }, 1000);
+      } else {
+        hintEl.textContent = 'Ждём нажатия «Следующий раунд» у VIP-ведущего...';
+      }
+    }
+
+    function advanceAfterRace() {
+      if (gameState !== 'race') return;
+      clearRoundTimers();
+      const finishTarget = settings.rounds;
+      if (players.some(p => p.steps >= finishTarget) || currentRound >= settings.rounds) {
+        showFinaleScreen();
+      } else {
+        nextRound();
+      }
+    }
+
+    /* =================================================================== */
+    /* ФИНАЛЬНЫЙ ЭКРАН ПОБЕДИТЕЛЯ (ПОДИУМ ТОП-3 И КОНФЕТТИ)                 */
+    /* =================================================================== */
+    function showFinaleScreen() {
+      clearRoundTimers();
+      gameState = 'finale';
+      showHostScreen('screen-host-finale');
+      SoundFX.playWinFanfare();
+      Confetti.start();
+
+      const sorted = players.slice().sort((a, b) => (b.steps - a.steps) || (b.lastDelta - a.lastDelta));
+      const winner = sorted[0];
+      document.getElementById('finale-headline').textContent = winner
+        ? `🏆 ПОБЕДИТЕЛЬ: ${winner.name.toUpperCase()}!`
+        : '🏆 ФИНАЛ ВЕЧЕРИНКИ!';
+
+      // Порядок на подиуме: 2-е место слева, 1-е в центре, 3-е справа
+      const podiumOrder = [];
+      if (sorted[1]) podiumOrder.push({ p: sorted[1], place: 2, medal: '🥈' });
+      if (sorted[0]) podiumOrder.push({ p: sorted[0], place: 1, medal: '🥇' });
+      if (sorted[2]) podiumOrder.push({ p: sorted[2], place: 3, medal: '🥉' });
+
+      document.getElementById('finale-podium').innerHTML = podiumOrder.map(item => `
+        <div class="podium-col place-${item.place}">
+          ${renderAvatarHTML(item.p.avatarId)}
+          <div class="podium-player-name">${escapeHTML(item.p.name)}</div>
+          <div class="podium-steps">${item.p.steps} шагов</div>
+          <div class="podium-pedestal">
+            <div>${item.medal}</div>
+            <div style="font-size:20px;">${item.place} МЕСТО</div>
+          </div>
+        </div>
+      `).join('');
+
+      document.getElementById('finale-others').innerHTML = sorted.slice(3).map((p, idx) => `
+        <div class="other-finale-pill">#${idx + 4} ${escapeHTML(p.name)} — ${p.steps} шаг.</div>
+      `).join('');
+
+      sorted.forEach((p, idx) => {
+        if (p.online && p.conn) {
+          safeSend(p.conn, {
+            type: 'finale_view',
+            place: idx + 1,
+            steps: p.steps,
+            isVip: p.isVip
+          });
+        }
+      });
+    }
+
+    return { startHost };
+  })();
+
+  /* ======================================================================= */
+  /* БЛОК 6: МОБИЛЬНЫЙ КОНТРОЛЛЕР ИГРОКА И СЕТЕВОЙ СЛОЙ PEERJS               */
+  /* ======================================================================= */
+  const MobileApp = (() => {
+    let peer = null;
+    let conn = null;
+    let roomCode = '';
+    let joined = false;
+    let isVip = false;
+    let mySteps = 0;
+    let takenAvatars = [];
+    let selectedAvatarId = AVATARS[0].id;
+    let vipSettings = {
+      rounds: 10,
+      categories: ['cat1', 'cat2', 'cat3', 'cat4'],
+      finalRushX2: true,
+      autoNext: true
+    };
+    let localStopInterval = null;
+    let reconnectTimer = null;
+
+    function getSession() {
+      let sid = sessionStorage.getItem('tp_session_id');
+      if (!sid) {
+        sid = 'p_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+        sessionStorage.setItem('tp_session_id', sid);
+      }
+      return {
+        sessionId: sid,
+        name: sessionStorage.getItem('tp_name') || '',
+        avatarId: sessionStorage.getItem('tp_avatar') || ''
+      };
+    }
+
+    function saveSession(name, avatarId) {
+      sessionStorage.setItem('tp_name', name);
+      sessionStorage.setItem('tp_avatar', avatarId);
+      sessionStorage.setItem('tp_room', roomCode);
+    }
+
+    function startMobile(code) {
+      roomCode = String(code).trim();
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+      document.getElementById('screen-mobile').classList.add('active');
+      document.getElementById('mob-me-name').textContent = `Комната ${roomCode}`;
+
+      const sess = getSession();
+      if (sess.avatarId && AVATARS.some(a => a.id === sess.avatarId)) {
+        selectedAvatarId = sess.avatarId;
+      }
+
+      renderConnectingView('Подключаемся к комнате ' + roomCode + '...');
+      connectToHostPeer();
+    }
+
+    function clearLocalTimers() {
+      if (localStopInterval) clearInterval(localStopInterval);
+      localStopInterval = null;
+    }
+
+    function connectToHostPeer() {
+      if (typeof Peer === 'undefined') {
+        setTimeout(connectToHostPeer, 350);
+        return;
+      }
+      if (peer) {
+        try { peer.destroy(); } catch (_) {}
+      }
+
+      peer = new Peer({
+        config: {
+          iceServers: [
+            { urls: 'stun:stun.l.google.com:19302' },
+            { urls: 'stun:global.stun.twilio.com:3478' }
+          ]
+        }
+      });
+
+      peer.on('open', () => {
+        conn = peer.connect(PEER_PREFIX + roomCode, { reliable: true });
+        bindConnEvents();
+      });
+
+      peer.on('error', err => {
+        renderConnectingView(
+          err && err.type === 'peer-unavailable'
+            ? `Комната ${roomCode} не найдена. Проверь код на главном экране!`
+            : 'Связь прервалась, пробуем переподключиться...',
+          true
+        );
+      });
+    }
+
+    function bindConnEvents() {
+      conn.on('open', () => {
+        if (reconnectTimer) clearTimeout(reconnectTimer);
+        const sess = getSession();
+        // Всегда отправляем hello: если сессия уже знакома хосту — мгновенный вход, иначе хост пришлёт список занятых иконок
+        conn.send({ type: 'hello', sessionId: sess.sessionId });
+        if (sessionStorage.getItem('tp_room') === roomCode && sess.name) {
+          setTimeout(() => {
+            if (!joined) renderJoinForm();
+          }, 700);
+        } else {
+          renderJoinForm();
+        }
+      });
+
+      conn.on('data', handleHostMessage);
+
+      conn.on('close', () => {
+        joined = false;
+        clearLocalTimers();
+        renderConnectingView('Соединение потеряно. Переподключаемся...', true);
+        reconnectTimer = setTimeout(connectToHostPeer, 2000);
+      });
+    }
+
+    function sendToHost(payload) {
+      try {
+        if (conn && conn.open) conn.send(payload);
+      } catch (_) {}
+    }
+
+    function updateHeader() {
+      const sess = getSession();
+      if (joined) {
+        document.getElementById('mob-me-avatar').innerHTML = renderAvatarHTML(sess.avatarId || selectedAvatarId);
+        document.getElementById('mob-me-name').textContent = sess.name || 'Игрок';
+      }
+      document.getElementById('mob-vip-badge').style.display = isVip ? 'inline-block' : 'none';
+      document.getElementById('mob-score-pill').textContent = `${mySteps} шаг.`;
+    }
+
+    function renderConnectingView(text, showRetry = false) {
+      document.getElementById('mob-body').innerHTML = `
+        <div class="mob-status-msg">
+          <div class="mob-status-icon">📡</div>
+          <div class="mob-status-title">${escapeHTML(text)}</div>
+          ${showRetry ? `<button class="btn-arcade" id="mob-retry-btn" style="margin-top:12px;">ПОВТОРИТЬ</button>` : ''}
+        </div>
+      `;
+      const btn = document.getElementById('mob-retry-btn');
+      if (btn) btn.onclick = () => connectToHostPeer();
+    }
+
+    /* Форма выбора имени и одной из 18 иконок */
+    function renderJoinForm(errorMsg = '') {
+      const sess = getSession();
+      if (takenAvatars.includes(selectedAvatarId)) {
+        const free = AVATARS.find(a => !takenAvatars.includes(a.id));
+        if (free) selectedAvatarId = free.id;
+      }
+
+      const body = document.getElementById('mob-body');
+      body.innerHTML = `
+        <div class="mob-join-title">Вход в комнату ${escapeHTML(roomCode)}</div>
+        ${errorMsg ? `<div style="color:#ff6b84;font-weight:800;text-align:center;margin-bottom:8px;">${escapeHTML(errorMsg)}</div>` : ''}
+        <input type="text" id="mob-input-name" class="mob-name-input" maxlength="14" placeholder="Твоё имя..." value="${escapeHTML(sess.name)}" />
+        <div class="avatar-picker-label">Выбери персонажа (18 героев):</div>
+        <div class="avatar-picker-grid" id="mob-avatar-grid">
+          ${AVATARS.map(a => {
+            const isTaken = takenAvatars.includes(a.id);
+            const isSel = a.id === selectedAvatarId && !isTaken;
+            return `
+              <button type="button" class="avatar-pick-btn ${isSel ? 'selected' : ''} ${isTaken ? 'taken' : ''}" data-av="${a.id}">
+                ${isTaken ? `<span class="taken-lock">🔒</span>` : ''}
+                ${renderAvatarHTML(a.id)}
+                <span>${a.name}</span>
+              </button>
+            `;
+          }).join('')}
+        </div>
+        <button class="btn-arcade" id="mob-join-submit" style="width:100%;">ВОЙТИ В ИГРУ 🚀</button>
+      `;
+
+      body.querySelectorAll('.avatar-pick-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          SoundFX.init();
+          const id = btn.getAttribute('data-av');
+          if (takenAvatars.includes(id)) return;
+          selectedAvatarId = id;
+          body.querySelectorAll('.avatar-pick-btn').forEach(b => b.classList.remove('selected'));
+          btn.classList.add('selected');
+        });
+      });
+
+      document.getElementById('mob-join-submit').onclick = () => {
+        SoundFX.init();
+        const nameVal = document.getElementById('mob-input-name').value.trim();
+        if (!nameVal) {
+          document.getElementById('mob-input-name').classList.add('shake');
+          setTimeout(() => document.getElementById('mob-input-name')?.classList.remove('shake'), 400);
+          return;
+        }
+        saveSession(nameVal, selectedAvatarId);
+        sendToHost({
+          type: 'join',
+          sessionId: sess.sessionId,
+          name: nameVal,
+          avatarId: selectedAvatarId
+        });
+      };
+    }
+
+    function updateAvatarLocksInForm() {
+      const grid = document.getElementById('mob-avatar-grid');
+      if (!grid) return;
+      if (takenAvatars.includes(selectedAvatarId)) {
+        const free = AVATARS.find(a => !takenAvatars.includes(a.id));
+        if (free) selectedAvatarId = free.id;
+      }
+      grid.querySelectorAll('.avatar-pick-btn').forEach(btn => {
+        const id = btn.getAttribute('data-av');
+        const isTaken = takenAvatars.includes(id);
+        btn.classList.toggle('taken', isTaken);
+        btn.classList.toggle('selected', id === selectedAvatarId && !isTaken);
+      });
+    }
+
+    /* Лобби на телефоне (для VIP — блок настроек + НАЧАТЬ ИГРУ) */
+    function renderMobileLobby(playerCount = 1) {
+      const body = document.getElementById('mob-body');
+      if (!isVip) {
+        body.innerHTML = `
+          <div class="mob-status-msg">
+            <div class="mob-status-icon">🎉</div>
+            <div class="mob-status-title">Ты в игре!</div>
+            <div class="mob-status-sub">Игроков в комнате: ${playerCount} / 8.<br/>Ждём, когда VIP-ведущий запустит матч!</div>
+          </div>
+        `;
+        return;
+      }
+
+      body.innerHTML = `
+        <div class="vip-box">
+          <div style="text-align:center;font-weight:900;font-size:19px;">👑 Пульт VIP-ведущего</div>
+
+          <div class="vip-section-title">Количество раундов (длина трассы):</div>
+          <div class="rounds-selector">
+            ${[10, 15, 20].map(r => `
+              <button type="button" class="round-opt-btn ${vipSettings.rounds === r ? 'active' : ''}" data-r="${r}">${r}</button>
+            `).join('')}
+          </div>
+
+          <div class="vip-section-title">Категории раундов:</div>
+          <div class="cat-toggles-list">
+            ${CATEGORIES.map(c => {
+              const on = vipSettings.categories.includes(c.id);
+              return `<button type="button" class="cat-toggle-btn ${on ? 'active' : ''}" data-cat="${c.id}">${c.icon} ${c.name}</button>`;
+            }).join('')}
+          </div>
+
+          <label class="vip-check-row">
+            <span>🔥 Финальный рывок x2 (последние 2 раунда)</span>
+            <input type="checkbox" id="vip-chk-x2" ${vipSettings.finalRushX2 ? 'checked' : ''} />
+          </label>
+
+          <label class="vip-check-row">
+            <span>⏱️ Автопереход раундов (8 сек)</span>
+            <input type="checkbox" id="vip-chk-auto" ${vipSettings.autoNext ? 'checked' : ''} />
+          </label>
+
+          <button class="btn-arcade" id="vip-btn-start" style="width:100%;margin-top:6px;">
+            НАЧАТЬ ИГРУ (${playerCount} игр.) 🚀
+          </button>
+        </div>
+      `;
+
+      const pushSettings = () => sendToHost({ type: 'vip_settings', ...vipSettings });
+
+      body.querySelectorAll('.round-opt-btn').forEach(btn => {
+        btn.onclick = () => {
+          vipSettings.rounds = Number(btn.getAttribute('data-r'));
+          pushSettings();
+          renderMobileLobby(playerCount);
+        };
+      });
+
+      body.querySelectorAll('.cat-toggle-btn').forEach(btn => {
+        btn.onclick = () => {
+          const cid = btn.getAttribute('data-cat');
+          if (vipSettings.categories.includes(cid)) {
+            if (vipSettings.categories.length <= 1) return; // Минимум 1 категория
+            vipSettings.categories = vipSettings.categories.filter(x => x !== cid);
+          } else {
+            vipSettings.categories = [...vipSettings.categories, cid];
+          }
+          pushSettings();
+          renderMobileLobby(playerCount);
+        };
+      });
+
+      document.getElementById('vip-chk-x2').onchange = e => {
+        vipSettings.finalRushX2 = e.target.checked;
+        pushSettings();
+      };
+      document.getElementById('vip-chk-auto').onchange = e => {
+        vipSettings.autoNext = e.target.checked;
+        pushSettings();
+      };
+      document.getElementById('vip-btn-start').onclick = () => {
+        SoundFX.init();
+        sendToHost({ type: 'vip_start' });
+      };
+    }
+
+    /* Обработка всех сообщений от Хоста к Телефону */
+    function handleHostMessage(msg) {
+      if (!msg || typeof msg !== 'object') return;
+      if (typeof msg.isVip === 'boolean') isVip = msg.isVip;
+      if (typeof msg.steps === 'number') mySteps = msg.steps;
+
+      if (msg.type === 'lobby_meta') {
+        takenAvatars = msg.takenAvatars || [];
+        if (!joined) updateAvatarLocksInForm();
+      }
+
+      else if (msg.type === 'join_error') {
+        renderJoinForm(msg.message);
+      }
+
+      else if (msg.type === 'joined_ok') {
+        joined = true;
+        saveSession(msg.player.name, msg.player.avatarId);
+        if (msg.settings) vipSettings = { ...vipSettings, ...msg.settings };
+        updateHeader();
+        renderMobileLobby(msg.playerCount || 1);
+      }
+
+      else if (msg.type === 'lobby_update') {
+        if (msg.settings) vipSettings = { ...vipSettings, ...msg.settings };
+        updateHeader();
+        if (joined) renderMobileLobby(msg.playerCount || 1);
+      }
+
+      else if (msg.type === 'splash') {
+        clearLocalTimers();
+        updateHeader();
+        document.getElementById('mob-body').innerHTML = `
+          <div class="mob-status-msg">
+            <div class="logo-pill">Раунд ${msg.round} из ${msg.maxRounds}</div>
+            ${msg.rushX2 ? `<div class="x2-rush-badge">🔥 ШАГИ x2!</div>` : ''}
+            <div class="mob-status-title" style="color:var(--accent-gold);font-size:28px;">${escapeHTML(msg.title)}</div>
+            <div class="mob-status-sub">${escapeHTML(msg.rule)}</div>
+          </div>
+        `;
+      }
+
+      else if (msg.type === 'wait_screen' || msg.type === 'locked') {
+        clearLocalTimers();
+        updateHeader();
+        document.getElementById('mob-body').innerHTML = `
+          <div class="mob-status-msg">
+            <div class="mob-status-icon">${msg.icon || '✅'}</div>
+            <div class="mob-status-title">${escapeHTML(msg.title || 'Готово!')}</div>
+            <div class="mob-status-sub">${escapeHTML(msg.sub || '')}</div>
+          </div>
+        `;
+      }
+
+      else if (msg.type === 'play') {
+        clearLocalTimers();
+        updateHeader();
+        renderMobileGamePad(msg);
+      }
+
+      else if (msg.type === 'traffic_green') {
+        const btn = document.getElementById('mob-traffic-btn');
+        if (btn) {
+          btn.style.background = 'linear-gradient(180deg,#24ff92,#099c52)';
+          btn.style.color = '#062615';
+          btn.innerHTML = `<div style="font-size:64px;">🟢</div><div>ЖМИ СЕЙЧАС!</div>`;
+        }
+      }
+
+      else if (msg.type === 'type_wrong') {
+        const inp = document.getElementById('mob-type-input');
+        const err = document.getElementById('mob-type-err');
+        if (inp) {
+          inp.classList.add('shake');
+          setTimeout(() => inp.classList.remove('shake'), 380);
+          inp.focus();
+        }
+        if (err) err.textContent = 'Есть опечатка! Проверь буквы на экране!';
+        SoundFX.playWrong();
+      }
+
+      else if (msg.type === 'round_result') {
+        clearLocalTimers();
+        updateHeader();
+        const plus = msg.delta > 0 ? `+${msg.delta} шаг.` : '0 шагов';
+        document.getElementById('mob-body').innerHTML = `
+          <div class="mob-status-msg">
+            <div class="mob-status-icon">${msg.delta >= 3 ? '🥇' : (msg.delta > 0 ? '⚡' : '😅')}</div>
+            <div class="mob-status-title" style="color:var(--accent-gold);font-size:34px;">${plus}</div>
+            <div class="mob-status-sub">${escapeHTML(msg.compliment || '')}</div>
+          </div>
+        `;
+      }
+
+      else if (msg.type === 'race_view') {
+        clearLocalTimers();
+        updateHeader();
+        const btnLabel = msg.goingToFinale ? 'К ФИНАЛУ 🏆' : 'СЛЕДУЮЩИЙ РАУНД ➔';
+        document.getElementById('mob-body').innerHTML = `
+          <div class="mob-status-msg">
+            <div class="mob-status-icon">🏁</div>
+            <div class="mob-status-title">У тебя ${msg.steps} / ${msg.finishTarget || ''} шаг.</div>
+            <div class="mob-status-sub">${escapeHTML(msg.compliment || 'Смотри гоночную шкалу на экране!')}</div>
+            ${isVip ? `
+              <button class="btn-arcade" id="vip-next-btn" style="width:100%;margin-top:16px;">${btnLabel}</button>
+            ` : ''}
+          </div>
+        `;
+        const nb = document.getElementById('vip-next-btn');
+        if (nb) nb.onclick = () => sendToHost({ type: 'vip_next_round' });
+      }
+
+      else if (msg.type === 'finale_view') {
+        clearLocalTimers();
+        updateHeader();
+        const medals = ['🏆', '🥇', '🥈', '🥉'];
+        const icon = msg.place && msg.place <= 3 ? medals[msg.place] : '🎉';
+        document.getElementById('mob-body').innerHTML = `
+          <div class="mob-status-msg">
+            <div class="mob-status-icon">${icon}</div>
+            <div class="mob-status-title">${msg.place ? `Твоё место: #${msg.place}` : 'Игра завершена!'}</div>
+            <div class="mob-status-sub">Набрано шагов: ${mySteps}</div>
+            ${isVip ? `
+              <button class="btn-arcade" id="vip-replay-btn" style="width:100%;margin-top:14px;">СЫГРАТЬ СНОВА 🔄</button>
+              <button class="btn-arcade btn-secondary" id="vip-lobby-btn" style="width:100%;margin-top:8px;">В ЛОББИ (НАСТРОЙКИ)</button>
+            ` : ''}
+          </div>
+        `;
+        const rb = document.getElementById('vip-replay-btn');
+        if (rb) rb.onclick = () => sendToHost({ type: 'vip_start' });
+        const lb = document.getElementById('vip-lobby-btn');
+        if (lb) lb.onclick = () => sendToHost({ type: 'vip_back_lobby' });
+      }
+    }
+
+    /* =================================================================== */
+    /* ИНТЕРФЕЙСЫ КОНТРОЛЛЕРА ДЛЯ ВСЕХ 12 МИНИ-ИГР                          */
+    /* =================================================================== */
+    function renderMobileGamePad(msg) {
+      const body = document.getElementById('mob-body');
+      const gid = msg.gameId;
+
+      // 4 цветные кнопки (Квиз + Что изменилось?)
+      if (gid === 'quiz') {
+        body.innerHTML = `
+          <div class="mob-grid-2x2">
+            ${msg.options.map((o, i) => `
+              <button type="button" class="mob-big-choice opt-${i}" data-idx="${o.idx}">
+                <span style="font-size:32px;">${o.letter}</span>
+                <span style="font-size:14px;font-weight:800;line-height:1.2;">${escapeHTML(o.label)}</span>
+              </button>
+            `).join('')}
+          </div>
+        `;
+        body.querySelectorAll('.mob-big-choice').forEach(btn => {
+          btn.addEventListener('pointerdown', e => {
+            e.preventDefault();
+            sendToHost({ type: 'action', choice: Number(btn.getAttribute('data-idx')) });
+          });
+        });
+      }
+
+      // Правда или фейк (2 огромные кнопки)
+      else if (gid === 'true_false') {
+        body.innerHTML = `
+          <div class="mob-pad-full">
+            <button type="button" class="mob-giant-btn opt-2" id="btn-believe" style="min-height:160px;">
+              <span>👍 ВЕРЮ</span>
+            </button>
+            <button type="button" class="mob-giant-btn opt-1" id="btn-fake" style="min-height:160px;">
+              <span>👎 БРЕХНЯ</span>
+            </button>
+          </div>
+        `;
+        document.getElementById('btn-believe').addEventListener('pointerdown', e => {
+          e.preventDefault();
+          sendToHost({ type: 'action', believe: true });
+        });
+        document.getElementById('btn-fake').addEventListener('pointerdown', e => {
+          e.preventDefault();
+          sendToHost({ type: 'action', believe: false });
+        });
+      }
+
+      // Кто раньше? (2 огромные кнопки)
+      else if (gid === 'who_earlier') {
+        body.innerHTML = `
+          <div class="mob-pad-full">
+            <button type="button" class="mob-giant-btn opt-0" data-c="0" style="min-height:155px;font-size:22px;padding:16px;">
+              ${escapeHTML(msg.choices[0])}
+            </button>
+            <button type="button" class="mob-giant-btn opt-3" data-c="1" style="min-height:155px;font-size:22px;padding:16px;color:#1a1433;">
+              ${escapeHTML(msg.choices[1])}
+            </button>
+          </div>
+        `;
+        body.querySelectorAll('.mob-giant-btn').forEach(btn => {
+          btn.addEventListener('pointerdown', e => {
+            e.preventDefault();
+            sendToHost({ type: 'action', choice: Number(btn.getAttribute('data-c')) });
+          });
+        });
+      }
+
+      // Набери первым
+      else if (gid === 'type_first') {
+        body.innerHTML = `
+          <div class="mob-pad-full" style="justify-content:flex-start;padding-top:12px;">
+            <div style="text-align:center;font-weight:800;color:var(--accent-cyan);">Набери слово с большого экрана:</div>
+            <input type="text" id="mob-type-input" class="mob-name-input"
+                   autocomplete="off" autocapitalize="characters" spellcheck="false"
+                   style="font-size:26px;text-align:center;letter-spacing:0.08em;text-transform:uppercase;margin-top:8px;"
+                   placeholder="ПЕЧАТАЙ ТУТ..." />
+            <div id="mob-type-err" style="color:#ff6b84;font-size:13px;font-weight:800;text-align:center;min-height:18px;"></div>
+            <button type="button" class="btn-arcade" id="mob-type-send" style="width:100%;">ОТПРАВИТЬ ⚡</button>
+          </div>
+        `;
+        const inp = document.getElementById('mob-type-input');
+        const submitWord = () => {
+          const val = inp.value.trim();
+          if (!val) return;
+          sendToHost({ type: 'action', text: val });
+        };
+        document.getElementById('mob-type-send').onclick = submitWord;
+        inp.addEventListener('keydown', e => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            submitWord();
+          }
+        });
+        setTimeout(() => inp.focus(), 60);
+      }
+
+      // Тап-батл
+      else if (gid === 'tap_battle') {
+        let count = 0;
+        body.innerHTML = `
+          <div class="mob-pad-full">
+            <div style="text-align:center;font-size:22px;font-weight:900;color:var(--accent-gold);" id="mob-tap-counter">Тапов: 0</div>
+            <button type="button" class="mob-giant-btn" id="mob-tap-giant"
+                    style="background:linear-gradient(180deg,#ff3b7f,#9d24ff);">
+              <span style="font-size:58px;">👆</span>
+              <span>ТАПАЙ!</span>
+            </button>
+          </div>
+        `;
+        const btn = document.getElementById('mob-tap-giant');
+        const lbl = document.getElementById('mob-tap-counter');
+        btn.addEventListener('pointerdown', e => {
+          e.preventDefault();
+          count++;
+          lbl.textContent = `Тапов: ${count}`;
+          sendToHost({ type: 'action', count });
+        });
+      }
+
+      // Найди символ (сетка 3x4, 5 попаданий подряд с перемешиванием)
+      else if (gid === 'find_symbol') {
+        let streak = 0;
+        let icons = msg.icons.slice();
+        const target = msg.targetIcon;
+
+        const drawGrid = (statusText = '') => {
+          icons = shuffle(icons);
+          body.innerHTML = `
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+              <span style="font-weight:900;font-size:16px;">Ищи символ с экрана!</span>
+              <span class="mob-score-pill" id="sym-streak-pill">${streak} / 5 подряд</span>
+            </div>
+            ${statusText ? `<div style="color:#ff6b84;font-size:13px;font-weight:800;text-align:center;margin-bottom:6px;">${statusText}</div>` : ''}
+            <div class="mob-grid-3x4">
+              ${icons.map(ic => `<button type="button" class="mob-sym-btn" data-ic="${ic}">${ic}</button>`).join('')}
+            </div>
+          `;
+          body.querySelectorAll('.mob-sym-btn').forEach(btn => {
+            btn.addEventListener('pointerdown', e => {
+              e.preventDefault();
+              const picked = btn.getAttribute('data-ic');
+              if (picked === target) {
+                streak++;
+                SoundFX.playTick(true);
+                sendToHost({ type: 'action', progress: streak });
+                if (streak < 5) drawGrid();
+              } else {
+                streak = 0;
+                SoundFX.playWrong();
+                sendToHost({ type: 'action', progress: 0 });
+                drawGrid('Промах! Серия сброшена до 0/5!');
+              }
+            });
+          });
+        };
+        drawGrid();
+      }
+
+      // Найди лишнего (4 сектора)
+      else if (gid === 'odd_one_out') {
+        body.innerHTML = `
+          <div style="text-align:center;font-weight:800;margin-bottom:10px;">В каком секторе лишний эмодзи?</div>
+          <div class="mob-grid-2x2">
+            ${FOUR_COLORS.map((c, i) => `
+              <button type="button" class="mob-big-choice opt-${i}" data-sec="${c.id}">
+                <span>${c.name}</span>
+                <span style="font-size:14px;opacity:0.85;">сектор</span>
+              </button>
+            `).join('')}
+          </div>
+        `;
+        body.querySelectorAll('.mob-big-choice').forEach(btn => {
+          btn.addEventListener('pointerdown', e => {
+            e.preventDefault();
+            sendToHost({ type: 'action', sector: Number(btn.getAttribute('data-sec')) });
+          });
+        });
+      }
+
+      // Запомни порядок (4 цвета)
+      else if (gid === 'memory_sequence') {
+        const pickedSeq = [];
+        const total = msg.seqLen || 4;
+        const renderDots = () => Array.from({ length: total }, (_, i) => i < pickedSeq.length ? '🟣' : '⚪').join(' ');
+
+        body.innerHTML = `
+          <div style="text-align:center;font-weight:900;margin-bottom:10px;" id="mob-seq-dots">${renderDots()}</div>
+          <div class="mob-grid-2x2">
+            ${FOUR_COLORS.map((c, i) => `
+              <button type="button" class="mob-big-choice opt-${i}" data-col="${c.id}">
+                <span>${c.name}</span>
+              </button>
+            `).join('')}
+          </div>
+        `;
+        body.querySelectorAll('.mob-big-choice').forEach(btn => {
+          btn.addEventListener('pointerdown', e => {
+            e.preventDefault();
+            const colId = Number(btn.getAttribute('data-col'));
+            pickedSeq.push(colId);
+            SoundFX.playColorTone(colId);
+            const dots = document.getElementById('mob-seq-dots');
+            if (dots) dots.textContent = renderDots();
+            sendToHost({ type: 'action', seq: pickedSeq });
+          });
+        });
+      }
+
+      // Светофор
+      else if (gid === 'traffic_light') {
+        const isGreen = msg.phase === 'green';
+        body.innerHTML = `
+          <div class="mob-pad-full">
+            <button type="button" class="mob-giant-btn" id="mob-traffic-btn"
+                    style="background:${isGreen ? 'linear-gradient(180deg,#24ff92,#099c52)' : 'linear-gradient(180deg,#ff2a54,#990d29)'};">
+              <div style="font-size:64px;">${isGreen ? '🟢' : '🛑'}</div>
+              <div>${isGreen ? 'ЖМИ СЕЙЧАС!' : 'ЖДИ ЗЕЛЁНЫЙ!'}</div>
+            </button>
+          </div>
+        `;
+        document.getElementById('mob-traffic-btn').addEventListener('pointerdown', e => {
+          e.preventDefault();
+          sendToHost({ type: 'action' });
+        });
+      }
+
+      // Стоп-кадр
+      else if (gid === 'stop_frame') {
+        const localStart = performance.now();
+        const target = msg.targetSec;
+        const hideAt = msg.hideAfterSec;
+        body.innerHTML = `
+          <div class="mob-pad-full">
+            <div style="text-align:center;">
+              <div style="font-size:15px;color:var(--accent-cyan);font-weight:800;">ЦЕЛЬ: ${target.toFixed(2)} СЕК</div>
+              <div style="font-size:44px;font-weight:900;margin-top:4px;font-variant-numeric:tabular-nums;" id="mob-sw-val">0.00</div>
+            </div>
+            <button type="button" class="mob-giant-btn" id="mob-stop-btn"
+                    style="background:linear-gradient(180deg,#ffe047,#ff8800);color:#1d1200;">
+              <span style="font-size:52px;">⏱️</span>
+              <span>СТОП!</span>
+            </button>
+          </div>
+        `;
+        localStopInterval = setInterval(() => {
+          const el = document.getElementById('mob-sw-val');
+          if (!el) return;
+          const sec = (performance.now() - localStart) / 1000;
+          el.textContent = sec < hideAt ? sec.toFixed(2) : '?.??';
+        }, 35);
+
+        document.getElementById('mob-stop-btn').addEventListener('pointerdown', e => {
+          e.preventDefault();
+          const elapsedSec = (performance.now() - localStart) / 1000;
+          clearLocalTimers();
+          sendToHost({ type: 'action', elapsedSec });
+        });
+      }
+
+      // Ловушка
+      else if (gid === 'trap_shapes') {
+        body.innerHTML = `
+          <div class="mob-pad-full">
+            <div style="text-align:center;font-weight:900;font-size:17px;color:var(--accent-gold);padding:8px;background:rgba(0,0,0,0.3);border-radius:12px;">
+              ${escapeHTML(msg.ruleText)}
+            </div>
+            <button type="button" class="mob-giant-btn" id="mob-trap-btn"
+                    style="background:linear-gradient(180deg,#18e0ff,#2575fc);">
+              <span style="font-size:56px;">🎯</span>
+              <span>ЖМИ НА ЦЕЛЬ!</span>
+            </button>
+          </div>
+        `;
+        document.getElementById('mob-trap-btn').addEventListener('pointerdown', e => {
+          e.preventDefault();
+          sendToHost({ type: 'action' });
+        });
+      }
+    }
+
+    return { startMobile };
+  })();
+
+  /* ======================================================================= */
+  /* ИНИЦИАЛИЗАЦИЯ СТРАНИЦЫ И АВТОВЫБОР РЕЖИМА (?room=XXXX ИЛИ ЭКРАН ХОСТА)  */
+  /* ======================================================================= */
+  (function bootstrap() {
+    // Защита от двойного тап-зума на iOS
+    document.addEventListener('dblclick', e => e.preventDefault(), { passive: false });
+
+    const soundBtn = document.getElementById('sound-toggle');
+    soundBtn.addEventListener('click', () => {
+      const isMuted = SoundFX.toggleMute();
+      soundBtn.textContent = isMuted ? '🔇' : '🔊';
+    });
+
+    const params = new URLSearchParams(window.location.search);
+    const roomParam = params.get('room');
+    if (roomParam && /^\d{4}$/.test(roomParam.trim())) {
+      MobileApp.startMobile(roomParam.trim());
+      return;
+    }
+
+    document.getElementById('btn-create-room').addEventListener('click', () => {
+      HostApp.startHost();
+    });
+
+    document.getElementById('btn-show-join').addEventListener('click', () => {
+      const box = document.getElementById('manual-join-box');
+      box.classList.toggle('open');
+      document.getElementById('manual-code-input').focus();
+    });
+
+    const joinByInput = () => {
+      const val = document.getElementById('manual-code-input').value.trim();
+      if (/^\d{4}$/.test(val)) {
+        SoundFX.init();
+        const url = new URL(window.location.href);
+        url.searchParams.set('room', val);
+        window.history.replaceState({}, '', url.toString());
+        MobileApp.startMobile(val);
+      } else {
+        const inp = document.getElementById('manual-code-input');
+        inp.classList.add('shake');
+        setTimeout(() => inp.classList.remove('shake'), 380);
+      }
+    };
+
+    document.getElementById('btn-join-by-code').addEventListener('click', joinByInput);
+    document.getElementById('manual-code-input').addEventListener('keydown', e => {
+      if (e.key === 'Enter') joinByInput();
+    });
+  })();
+  </script>
+</body>
+</html>
